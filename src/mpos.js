@@ -388,7 +388,8 @@ const mpvar = {
 
       if (opts.io === "xml") {
         // document fragment
-        return fetch(new URL(packet, import.meta.url))
+
+        return fetch(`${import.meta.env.BASE_URL}${selector.value}`)
           .then((response) => response.text())
           .then((html) => {
             document.querySelector(opts.node).innerHTML = html;
