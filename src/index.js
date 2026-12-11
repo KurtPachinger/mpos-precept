@@ -1,4 +1,4 @@
-import { mpos } from 'mpos.js'
+import { mpos } from './mpos.js'
 
 //
 // Load template
@@ -6,7 +6,7 @@ const uri = 'xml_suite.html'
 mpos.fnVar('load', uri, { io: 'xml', node: 'main' }).then((fetch) => {
   // Options may set Proxy (scene,camera,renderer) and config
   const options = {}
-  if (uri === '/src/xml_adslot.html') {
+  if (uri === 'xml_adslot.html') {
     // Proxy {scene, camera, renderer}
     // or (new) init options configurations
     options.config = {

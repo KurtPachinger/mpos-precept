@@ -4,15 +4,15 @@
  */
 
 //import "./mpos.css"
-import { mpload } from "mpos_load.js";
+import { mpload } from "./mpos_load.js";
 
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, uniform, instanceColor, mix, vec4, add, mul, div, positionWorld, modelWorldMatrix, clamp, float } from "three/tsl";
 
-import { MapControls } from "vendor/three/examples/jsm/controls/MapControls.js";
-import { CSS3DRenderer, CSS3DObject } from "vendor/three/examples/jsm/renderers/CSS3DRenderer.js";
-import { GUI } from "vendor/three/examples/jsm/libs/lil-gui.module.min.js";
-import Stats from "vendor/three/examples/jsm/libs/stats.module.js";
+import { MapControls } from "./vendor/three/examples/jsm/controls/MapControls.js";
+import { CSS3DRenderer, CSS3DObject } from "./vendor/three/examples/jsm/renderers/CSS3DRenderer.js";
+import { GUI } from "./vendor/three/examples/jsm/libs/lil-gui.module.min.js";
+import Stats from "./vendor/three/examples/jsm/libs/stats.module.js";
 
 //import * as htmlToImage from '/src/vendor/html-to-image.js';
 //const { toSvg, getFontEmbedCSS } = htmlToImage;
