@@ -7,12 +7,12 @@ import { mpvar, mpClone } from "./src/mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 
-import { mergeGeometries, mergeVertices } from "./src/vendor/three/examples/jsm/utils/BufferGeometryUtils.js";
-import { GLTFLoader } from "./src/vendor/three/examples/jsm/loaders/GLTFLoader.js";
-import { SVGLoader } from "./src/vendor/three/examples/jsm/loaders/SVGLoader.js";
+import { mergeGeometries, mergeVertices } from "vendor/three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "vendor/three/examples/jsm/loaders/GLTFLoader.js";
+import { SVGLoader } from "vendor/three/examples/jsm/loaders/SVGLoader.js";
 
 //TODO: import legacy libraries
-import TinySDF from "./src/vendor/tiny-sdf.js";
+import TinySDF from "vendor/tiny-sdf.js";
 
 // Global, immutable file type signatures to avoid array reconstruction overhead inside frames
 const MIMES = {
