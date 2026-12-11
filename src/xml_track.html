@@ -1,6 +1,5 @@
-<!--
-  Layout Demo: Game board, like Frogger/Crossy-Road.
--->
+<!-- Layout Demo: Game board, like Frogger/Crossy-Road -->
+
 <style>
   .world {
     position: absolute;
@@ -75,7 +74,7 @@
       color: rgba(255, 255, 255, 1);
 
       &:before {
-        content: '░';
+        content: "░";
         background: none;
         position: absolute;
       }
@@ -249,26 +248,28 @@
   </section>
 </div>
 
-<!--//__THREE__
-  // Options: reset view and curve gameboard
-  const { opt, fov, camera, controls } = mpvar
-  opt.selector = 'main';
-  opt.inPolar = 3;
-  opt.arc = 0.5;
-  opt.delay = 125;
+<template>
+  <script>
+    //_THREE_
+    // Options: reset view and curve gameboard
+    const { opt, fov, camera, controls } = mpvar;
+    opt.selector = "main";
+    opt.inPolar = 3;
+    opt.arc = 0.75;
+    opt.delay = 125;
 
-  // position camera
-  const fovX = fov.width / 2
-  const player1 = document.querySelector('.p1')
-  const pos1 = player1.getBoundingClientRect() // player1
+    // position camera
+    const fovX = fov.width / 2;
+    const player1 = document.querySelector(".p1");
+    const pos1 = player1.getBoundingClientRect(); // player1
 
-  const icon = document.querySelector('#icon')
-  const pos2 = icon.getBoundingClientRect() // skateboard
+    const icon = document.querySelector("#icon");
+    const pos2 = icon.getBoundingClientRect(); // skateboard
 
-  camera.position.set(fovX, -pos1.y-600, 300)
-  controls.target.set(fovX, -pos2.y, 0)
-  controls.update()
+    camera.position.set(fovX, -pos1.y - 600, 300);
+    controls.target.set(fovX, -pos2.y, 0);
+    controls.update();
 
-  // ... reset arc onBeforeUnload?
-
--->
+    // ... reset arc onBeforeUnload?
+  </script>
+</template>

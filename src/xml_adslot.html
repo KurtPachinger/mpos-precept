@@ -1,6 +1,5 @@
-<!--
-  Layout Demo: Proxy init, for ad slots
--->
+<!-- Layout Demo: Proxy init, for ad slots -->
+
 <style>
   #adspace {
     pointer-events: none;
@@ -175,133 +174,126 @@
   <section><div>&boxbox;MP-AD</div></section>
 </footer>
 
-<!--//__THREE__
+<template>
+  <script>
+    //_THREE_
+    // Options: re-init with ortho camera & unranged zIndex
+    // ... maybe proxy scene fit canvas to element?
+    // ... cleanup for other templates: camera/controls, opts, BoxGeometry/s,
 
-  // Options: re-init with ortho camera & unranged zIndex
-  // ... maybe proxy scene fit canvas to element?
-  // ... cleanup for other templates: camera/controls, opts, BoxGeometry/s,  
+    const { opt, fov, controls, camera, batch, cache, scene, renderer } = mpvar;
 
-  const { opt, fov, controls, camera, batch, cache, scene, renderer } = mpvar
+    opt.selector = "main";
+    opt.depth = 4;
+    opt.delay = 125;
 
-  opt.selector = 'main';
-  opt.depth = 4;
-  opt.delay = 125;
+    let z = 1024 / 8;
+    if (camera.isPerspectiveCamera) {
+      // Layout Demo expects Orthographic Camera, but it's ok for toggle
+      z = 1024;
+    }
 
+    //controls.enableZoom = controls.enableRotate = false
+    controls.enabled = false;
 
-  let z = 1024/8
-  if(camera.isPerspectiveCamera){
-    // Layout Demo expects Orthographic Camera, but it's ok for toggle
-    z = 1024
-  }
+    // center scene
+    let { width, height } = fov;
+    camera.position.set(width / 2, -height / 2, z);
+    camera.lookAt(width / 2, -height / 2, 0);
+    controls.target.set(width / 2, -height / 2, 0);
 
-  //controls.enableZoom = controls.enableRotate = false
-  controls.enabled = false
+    // branding
+    let icon_target = document.querySelector("h2.mp-loader");
+    icon_target.style = ""; // reloading page reset
+    let iconTime;
+    let icon = scene.getObjectByName("icon");
+    if (!icon) {
+      // add geometry
+      const geometry = new THREE.TetrahedronGeometry(200, 0);
+      const material = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+      icon = new THREE.Mesh(geometry, material);
+      icon.position.set(width / 2, -height / 2, 0);
+      icon.name = "icon";
+      icon.castShadow = icon.receiveShadow = true;
 
-  // center scene
-  let { width, height } = fov
-  camera.position.set(width / 2, -height / 2, z)
-  camera.lookAt(width / 2, -height / 2, 0)
-  controls.target.set(width / 2, -height / 2, 0)
+      // add lighting
+      renderer.shadowMap.enabled = true;
+      const light = new THREE.DirectionalLight(0xffffff, 3, 16, 2);
+      light.position.set(0, 0, 16);
+      light.name = "luma";
+      light.castShadow = true;
 
-  // branding
-  let icon_target = document.querySelector('h2.mp-loader');
-  icon_target.style = ""; // reloading page reset
-  let iconTime;
-  let icon = scene.getObjectByName('icon')
-  if (!icon) {
+      scene.add(icon, light);
+    }
 
-    // add geometry
-    const geometry = new THREE.TetrahedronGeometry(200, 0);
-    const material = new THREE.MeshStandardMaterial({ color: 0x00ff00 })
-    icon = new THREE.Mesh(geometry, material)
-    icon.position.set(width / 2, -height / 2, 0)
-    icon.name = 'icon'
-    icon.castShadow = icon.receiveShadow = true
+    //
+    // Animation Frameloop Callback
 
-    // add lighting
-    renderer.shadowMap.enabled = true;
-    const light = new THREE.DirectionalLight(0x808080, 1, 1000);
-    light.position.set(width / 2, -height / 2, 200)
-    light.name = 'luma'
-    light.castShadow = true
+    const obr = cache.get("onBeforeRender");
+    obr.cta = function () {
+      // todo: some user engagement
+      //let instaFam;
 
-    scene.add(icon, light);
-    
+      if (batch === mpvar.batch) {
+        if (!iconTime) {
+          iconTime = performance.now();
 
-  }
+          // scene init?
+          //instaFam = scene.getObjectByProperty('isInstancedMesh', true)
+          //instaFam.receiveShadow = true
+          //console.log('IF', instaFam)
 
-  //
-  // Animation Frameloop Callback
+          // icon
 
-  const obr = cache.get('onBeforeRender')
-  obr.cta = function () {
-    // todo: some user engagement
+          const om = mpos.fnVar("omni", icon_target.dataset.idx, {});
+          const rect = om.rects[icon_target.dataset.idx];
 
-    if (batch === mpvar.batch) {
-
-
-      if (!iconTime) {
-        iconTime = performance.now();
-
-        // scene init?
-        let instaFam = scene.getObjectByProperty('isInstancedMesh', true)
-        console.log('IF', instaFam)
-
-        // icon
-        
-        const om = mpos.fnVar('omni', icon_target.dataset.idx, {});
-        const rect = om.rects[icon_target.dataset.idx];
-        
-          mpos.fnVar('load', 'obj', { node: rect }).then((key) => {
+          mpos.fnVar("load", "obj", { node: rect }).then((key) => {
             icon_target.style.border = ".125em dashed red";
             icon_target.style.opacity = "opacity";
             icon_target.style.color = "rgba(0,0,0,0.125)";
             icon_target.style.zIndex = 999;
-            icon_target.style.transform = "scale(2)"
-            icon_target = key
+            icon_target.style.transform = "scale(2)";
+            icon_target = key;
 
             //
             key.children.forEach((cluster) => {
-              console.log('cv.kmeans needs shadow?', cluster)
+              console.log("cv.kmeans needs shadow?", cluster);
               cluster.castShadow = cluster.receiveShadow = true;
-            })
-            
-          })
-        
+            });
+          });
+        }
 
+        //
+        // Host node attached: could be GUID, unique container, or live selector, etc...
+        let iconTimeNew = performance.now();
+        let delta = (iconTime - iconTimeNew) / (500 * 15);
+        iconTime = iconTimeNew;
+
+        icon.rotation.x += delta;
+        icon.rotation.y += delta;
+        icon.rotation.z += delta;
+
+        if (icon_target.isObject3D) icon_target.position.x += 0.02;
+
+        // icon is not auto-updated by mpos queue (not DOM object.data)
+        icon.position.x = fov.width / 2;
+      } else {
+        //
+        // Host node detached
+
+        // delete key (from global)
+        obr.cta = null;
+
+        //unload or reset shared process
+        controls.enabled = true;
+        renderer.shadowMap.enabled = false;
+        //instaFam.receiveShadow = false
+        scene.remove(luma);
+        scene.remove(icon);
+
+        // ...set PerspectiveCamera, config opts, etc.
       }
-
-
-      //
-      // Host node attached: could be GUID, unique container, or live selector, etc...
-      let iconTimeNew = performance.now()
-      let delta = (iconTime - iconTimeNew) / (500 * 15)
-      iconTime = iconTimeNew
-
-      icon.rotation.x += delta
-      icon.rotation.y += delta
-      icon.rotation.z += delta
-
-      if(icon_target.isObject3D) icon_target.position.x += .02
-
-      // icon is not auto-updated by mpos queue (not DOM object.data)
-      icon.position.x = fov.width / 2
-    } else {
-      //
-      // Host node detached
-
-      // delete key (from global)
-      obr.cta = null
-
-      //unload or reset shared process
-      controls.enabled = true
-      renderer.shadowMap.enabled = false;
-      instaFam.receiveShadow = false
-      scene.remove(luma)
-      scene.remove(icon)
-
-      // ...set PerspectiveCamera, config opts, etc.
-    }
-  }
-
--->
+    };
+  </script>
+</template>

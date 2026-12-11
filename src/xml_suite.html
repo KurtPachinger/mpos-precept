@@ -1,0 +1,500 @@
+<!-- Layout Demo: Suite of media types, like CMS/GUI -->
+<template>
+  <script>
+    //_THREE_
+    // Load Misc. Content Types (before/after init)
+
+    // 1. flat chain, inner
+    let mm = mpos.fnVar("march", "#frames", {});
+    mpos.fnVar("chain", "#frames", { count: mm.root, symbol: mm.slot });
+
+    // 2. deep chain, outer
+    mm = mpos.fnVar("march", "#thread", {});
+    mpos.fnVar("chain", "#thread", { count: mm.root, symbol: mm.slot });
+
+    //
+    // Dynamic load (pre add)...
+
+    const dynamic = document.querySelector("#dynamic");
+    let element, Object3D;
+    if (dynamic.querySelectorAll(".uid").length < 3) {
+      // 2. deep dynamic, object
+      Object3D = document.createElement("object");
+      Object3D.classList.add("mp-loader", "blink");
+      Object3D.data = "media/lightmap.json";
+      Object3D.style = "display: block; width: 2em; height: 2em;";
+
+      // set property (will apply to Object3D, once loaded)
+      Object3D.style.transform = "rotateZ(180deg)";
+      // #comment parsing (no [data-idx], grade.rect...)
+
+      // 1. flat dynamic, element
+      const uid = "uid" + new Date().getTime();
+      element = document.createElement("article");
+      element.classList.add("uid", uid);
+      element.innerHTML = "<h2>_USE_AFTER_THREE_</h2><div>" + uid + "</div><div>" + dynamic.querySelectorAll(".uid").length + "</div>";
+
+      dynamic.prepend(element);
+
+      mm = mpos.fnVar("march", "#dynamic", {});
+      mpos.fnVar("chain", "." + uid, { count: mm.root + 2, symbol: Object3D });
+    }
+
+    //
+    // Dynamic load (post add)...?
+
+    // poll key: grade
+    mpos.fnVar("load", "grade", { node: mpvar }).then(async (g) => {
+      // add dynamic (to [data-idx], grade.rect...)
+      if (element) await mpos.mod.add(element, { grade: g });
+      //mpos.mod.add(Object3D, { grade: g });
+
+      // find rect by [data-idx] from grade
+      const idxJSON = Object3D.getAttribute("data-idx");
+      const rect = mpos.fnVar("omni", idxJSON, {}).rects[idxJSON];
+
+      // poll key: JSONLoader
+      mpos.fnVar("load", "obj", { node: rect }).then((key2) => {
+        //console.log("load:", key2);
+      });
+    });
+  </script>
+</template>
+
+<style>
+  #loop {
+    position: relative;
+  }
+  #lag {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.5);
+    filter: grayscale(0.25) contrast(0.75) brightness(1.5) blur(0.125em);
+    cursor: pointer;
+
+    mp {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      .last {
+        color: #000;
+      }
+    }
+
+    #step {
+      font-size: 4em;
+      line-height: 1;
+      color: #000;
+      background-color: rgba(255, 255, 255, 0.5);
+      display: inline-block;
+      position: relative;
+      z-index: 99;
+      &:hover {
+        color: red !important;
+      }
+    }
+  }
+</style>
+
+<h2 class="mp-native">
+  <span>main</span>
+  <label class="cycle">
+    <input name="cycles" type="checkbox" checked onChange="document.body.classList.toggle('mp-unstyle')" />
+    cycle
+  </label>
+</h2>
+
+\n TEXT_NODE \n
+
+<details id="static" class="mp-allow" open>
+  <summary>details<span>#static</span></summary>
+
+  <ul class="ticker mp-poster scroll resize">
+    <li><span class="ico">&starf;</span>1 <b class="sub">[==----]</b></li>
+    <li><span class="ico">&starf;</span>2 <b class="sub">[----==]</b></li>
+    <li><span class="ico">&starf;</span>3 <b class="sub">[--==--]</b></li>
+    <li><span class="ico">&starf;</span>4 <b class="sub">[--==--]</b></li>
+    <li><span class="ico">&starf;</span>5 <b class="sub">[----==]</b></li>
+    <li><span class="ico">&starf;</span>6 <b class="sub">[==----]</b></li>
+  </ul>
+
+  <div class="stage" id="underflow"></div>
+  <aside id="native" class="tilt scroll">
+    <h2>aside<span>#native</span></h2>
+    <form onSubmit="return false;">
+      <fieldset class="sub">
+        <legend>form</legend>
+        <input name="listen" class="w50" type="text" placeholder="listen" />
+        <input class="w25" type="button" value="&#x2714;" />
+        <input class="w25" type="reset" value="&#x2716;" />
+        <input class="w100" type="range" />
+      </fieldset>
+    </form>
+    <div>
+      <h2>tag cloud</h2>
+      <span style="z-index: 0">click</span>
+      <span style="z-index: 3">mousemove</span>
+      <span style="z-index: -3">mousedown</span>
+      <span style="z-index: 6">mouseup</span>
+      <span style="z-index: -6">mouseout</span>
+      <span style="z-index: 9">mouseover</span>
+    </div>
+  </aside>
+  <section id="deep">
+    <h2>section<span>#deep</span></h2>
+
+    <ul class="tilt">
+      <h3>deep list</h3>
+      <li>
+        A. AAAAAAAA
+        <ol>
+          <li>
+            1. 11111111
+            <ul>
+              <li>a. aaaaaaaa</li>
+              <li>b. bbbbbbbb</li>
+              <li>c. cccccccc</li>
+            </ul>
+          </li>
+          <li>2. 22222222</li>
+          <li>3. 33333333</li>
+        </ol>
+      </li>
+      <li>B. BBBBBBBB</li>
+      <li>C. CCCCCCCC</li>
+    </ul>
+
+    <div id="thread" class="resize bgnormal">
+      <div>
+        <div>
+          <div>1</div>
+          <div>2</div>
+        </div>
+        <div>
+          3
+          <a href="#">4</a>
+        </div>
+      </div>
+      <div>
+        <div>
+          <div>
+            <a href="#">A</a>
+            <div>B</div>
+          </div>
+          <div><span>C</span><span>C</span></div>
+        </div>
+        <div>
+          <div>7</div>
+          <div>8</div>
+        </div>
+      </div>
+    </div>
+
+    <p class="cycle stage" id="frames">
+      #frames: differ tween<br />
+      ux:phase queue prop race<br />
+      <span id="fragment" contenteditable style="color: red">
+        <style>
+          #fragment {
+            /* some properties don't cascade */
+            background-color: rgba(255, 0, 0, 0.75);
+            text-shadow: 0.05em 0.125em 0.025em #fff;
+            box-shadow: inset 0em 0.2em 0.05em 0em #000;
+          }
+          .score {
+            background-color: rgba(0, 255, 0, 0.25);
+          }
+        </style>
+        <span class="score">#fragment</span>
+      </span>
+      <br />
+      &hellip;lossy slice?<br />
+    </p>
+  </section>
+  <section id="load">
+    <h2>section<span>#load</span></h2>
+    <p class="mp-loader">Text<span class="sup">.mp-loader</span> &rang; cv.kmeans &rang; poly-path white<span class="sub">-space</span>?</p>
+    <object alt="SVG" class="mp-loader w33 hinge" data="media/wheelchair.svg?t=1" rel="dns-prefetch"></object>
+    <img alt="" class="mp-loader w33 hinge" src="media/image.webp?t=1" crossorigin="anonymous" />
+    <img alt="" class="mp-loader w33 hinge" src="media/image.gif?t=1" />
+    <video class="mp-loader w33 hinge" crossorigin="anonymous" loop autoplay muted>
+      <source src="media/flower.webm" type="video/webm" />
+      <source src="media/flower.mp4" type="video/mp4" />
+      <track kind="captions" />
+    </video>
+    <a id="link" class="mp-loader w33 hinge" href="media/duck.glb">DRACO GLTF</a>
+    <object contenteditable src="media/sdf.txt" class="mp-loader w33 hinge" style="aspect-ratio: 1/1">
+      <svg xmlns="http://w3.org" viewBox="0 0 24 24" width="24" height="24" fill="#e11d48">
+        <path transform="rotate(45 12 12)" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z" />
+      </svg>
+      Mapbox TinySDF
+    </object>
+  </section>
+  <section id="type" class="bgnormal">
+    <h2>section<span>#type</span></h2>
+    <article>
+      <img alt="" class="w33 hinge" src="media/image.webp?t=1" />
+      <img alt="" class="w33 hinge" src="media/image.gif?t=1" />
+      <img
+        src=""
+        class="w33 hinge"
+        onerror="
+          const c = document.createElement('canvas');
+          c.className = this.className;
+          c.width = c.height = 128;
+
+          const ctx = c.getContext('2d');
+          ctx.beginPath();
+          ctx.arc(c.width / 2, c.height / 2, 64, 0, Math.PI * 2);
+          ctx.fillStyle = 'cyan';
+          ctx.fill();
+
+          this.replaceWith(c);
+        " />
+    </article>
+    <details id="test" class="mp-allow tilt" open>
+      <summary>details<span>#test</span></summary>
+      <table class="w100 mp-allow">
+        <tr>
+          <th>Property</th>
+          <th>Value</th>
+        </tr>
+        <tr>
+          <td>unicode</td>
+          <td>&bigotimes; &#x1F427;</td>
+        </tr>
+        <tr>
+          <td>z-index</td>
+          <td>
+            <span style="position: relative; z-index: auto">auto</span>
+            <span style="position: relative; z-index: 3">3</span>
+            <span style="position: relative; z-index: -6">-6</span>
+            <span style="position: relative; z-index: 99">99</span>
+          </td>
+        </tr>
+        <tr>
+          <td>foreign</td>
+          <td>
+            <xml>XML</xml>
+            <svg width="16" height="16">
+              <circle cx="8" cy="8" r="8" fill="cyan" />
+            </svg>
+            <math xmlns="http://w3.org/1998/Math/MathML">
+              <mi>E</mi>
+              <mo>=</mo>
+              <mi>m</mi>
+              <msup>
+                <mi>c</mi>
+                <mn>2</mn>
+              </msup>
+            </math>
+          </td>
+        </tr>
+        <tr>
+          <td>opaque</td>
+          <td>
+            <!--comment-->
+            <? bogus syntax ?>
+
+            <!--//_THREE_
+                const uri = 'media/buffergeom.json'
+                const loader = new THREE.BufferGeometryLoader();
+                loader.load( uri, function ( data ){
+                
+                  const filename = uri.split('/').pop()
+                  const resource = mpvar.grade.group.getObjectByName(filename)
+                  
+                  if( !resource ){
+
+                    const material = new THREE.MeshBasicMaterial( { color: 0x00c0c0, wireframe: true } );
+                    const object = new THREE.Mesh( data, material );
+                    object.name = filename
+                  
+                    const scale = 50;
+                    object.scale.multiplyScalar( scale );
+                    object.position.set( -scale, scale, 0 );
+                  
+                    mpvar.grade.group.add( object );
+                    
+                  }
+
+                });
+              -->
+            <script>
+              let script;
+            </script>
+          </td>
+        </tr>
+        <tr>
+          <td>embedded</td>
+          <td>
+            <object alt="SVG" data="media/tetrix.svg" rel="dns-prefetch"></object>
+            <div class="yt mp-native">
+              <iframe src="https://youtube.com/embed/joOIBteSo1w?vq=tiny" allow="encrypted-media" title="YouTube"></iframe>
+            </div>
+            <iframe
+              sandbox
+              srcdoc="<!-- //_THREE_ -->
+                <body style='margin:0;'>
+                <output>iframe sandbox</output>
+                <noscript>noscript</noscript>
+                </body>"></iframe>
+          </td>
+        </tr>
+        <tr>
+          <td>custom</td>
+          <td>
+            <script type="module" src="/vendor/model-viewer.min.js"></script>
+            <model-viewer ar camera-controls touch-action="pan-y" src="media/astronaut.glb" alt="A 3D model of an astronaut">
+              <button slot="ar-button" style="border: none; position: absolute; top: 16px; right: 16px">👋 Activate AR</button>
+            </model-viewer>
+          </td>
+        </tr>
+      </table>
+    </details>
+  </section>
+</details>
+<details id="dynamic" class="mp-allow" open>
+  <summary>details<span>#dynamic</span></summary>
+  <article>
+    <h2>Article 01: Carousel</h2>
+    <p>Media slides with content-aware policy.</p>
+    <figure class="slides">
+      <div class="track">
+        <img style="background-color: rgba(64, 128, 0, 0.5)" alt="" srcset="blank.gif, 1920w" sizes="(min-width: 1920px)" src="media/blank.gif" />
+        <figcaption>srcset</figcaption>
+      </div>
+      <div class="track">
+        <picture>
+          <source srcset="blank.gif" media="(orientation: portrait)" />
+          <img style="background-color: rgba(32, 128, 16, 0.25)" alt="" src="media/blank.gif" />
+          <figcaption>picture</figcaption>
+        </picture>
+      </div>
+      <div class="track">
+        <img style="background-color: rgba(16, 128, 32, 0.5)" alt="" src="media/blank.gif" />
+        <figcaption>source</figcaption>
+      </div>
+      <div class="track">
+        <video style="background-color: rgba(0, 128, 64, 0.25)" muted crossorigin="anonymous" preload="metadata">
+          <source src="data:," type="video/mp4" />
+          <track label="English" kind="captions" srclang="en" src="media/sintel-en.vtt" default />
+          <p>No video</p>
+        </video>
+        <figcaption>video</figcaption>
+      </div>
+    </figure>
+    <ul>
+      Proposal...
+      <li>config: default, custom</li>
+      <li>source: h264, MVC/SBS</li>
+      <li>user-agent: advertisement</li>
+    </ul>
+  </article>
+  <article>
+    <h2>Article 02: Predictive</h2>
+    <p>Defined slot to sample for systems.</p>
+    <div id="loop">
+      <img alt="" class="w100" src="data:," style="height: 8em; background-color: rgb(0, 128, 0)" />
+    </div>
+    <ul>
+      Proposal...
+      <li>script: cast data routine</li>
+      <li>unify i/o: session layers</li>
+      <li>handoff: XR, auto, foreign</li>
+    </ul>
+  </article>
+  <article>
+    <h2>Article 03: Indeterminate</h2>
+    <p>Mutation and polymorphism and garbage.</p>
+    <img alt="" class="w50" src="media/blank.gif" style="height: 8em; background-color: rgb(0, 0, 128)" />
+    <ul>
+      Proposal...
+      <li>alert: !!can or !!is in a coalmine</li>
+      <li>ingest: contain or isolate</li>
+      <li>seal: environment pipeline</li>
+    </ul>
+  </article>
+</details>
+
+<template>
+  <script>
+    //_THREE_
+    // Particle Lifecycle
+    const loop = document.querySelector("#loop");
+    let grade;
+    let lag = loop.querySelector("#lag");
+    if (!lag) {
+      lag = document.createElement("div");
+      lag.id = "lag";
+      lag.classList.add("mp-allow");
+      loop.appendChild(lag);
+      lag.innerHTML = "<span id='step'>&target;</span>";
+
+      // prep scope to prepend
+      mpos.fnVar("load", "grade", { node: mpvar }).then((g) => {
+        grade = g;
+        mpos.mod.add(lag, { grade: grade });
+      });
+    }
+
+    const timers = [];
+    const chains = 6;
+    let steps = 4;
+
+    function go() {
+      timers.push(
+        setInterval(() => {
+          if (--steps < 0) {
+            for (let j = 0; j < timers.length; j++) {
+              clearInterval(timers[j]);
+            }
+            lag.querySelector("#step").innerText = "⌖";
+            steps = 8;
+            return;
+          }
+          lag.querySelector("#step").innerText = steps;
+
+          // create backpressure
+          const mm = mpos.fnVar("march", "#loop", {}).slot;
+          for (let i = 0; i < chains; i++) {
+            const chain = mpos.fnVar("chain", "#lag", {
+              count: mpvar.opt.depth - mm - 1,
+              symbol: [steps, i].join("_"),
+            });
+
+            // style radial
+            const degree = (i / chains) * 360 + "deg";
+            chain.style = "rotate:" + degree + ";";
+
+            mpos.mod.add(chain, { grade: grade }).then((g) => {
+              // remove sequence
+              setTimeout(
+                () => {
+                  // race / stale closure: role of step.rate to check keys!
+                  // get element by tag (mp), and idx by attr [data-idx],
+                  // but either may be inaccessible (DOM element or rect idx)
+                  let els = chain.querySelectorAll("[data-idx], mp");
+                  els = Array.from(els);
+                  els.push(chain);
+                  els.forEach((el) => {
+                    el.remove();
+                    el = undefined;
+                  });
+                },
+                (4000 - 1000) * (1 - i / chains) + 250,
+              );
+            });
+          }
+        }, 4000),
+      );
+    }
+
+    lag.addEventListener("click", go);
+  </script>
+</template>

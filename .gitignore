@@ -1,0 +1,21 @@
+# ==========================================
+# Ignore local by search and AI (unless AGENTS.md instructs to read)
+# ==========================================
+.agents/progress.md
+/dist/
+# /docs/
+/node_modules/
+/public/media/*
+/public/vendor/*
+/src/vendor/*
+/CHANGELOG.md
+
+# ==========================================
+# Keep tracked (Do NOT Ignore)
+# ==========================================
+# !AGENTS.md
+# !.agents/skills/
+# !CHANGELOG.md
+# public/*.html
+# public/*.css
+# public/mpos.js

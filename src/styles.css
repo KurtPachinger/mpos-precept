@@ -1,19 +1,38 @@
 :root {
+  color-scheme: light dark;
+
   --unit: 18rem;
   --u1: 0.25rem;
   --u2: 0.5rem;
-  --sup: rgba(255, 255, 0, 0.5);
-  --sub: rgba(255, 0, 0, 0.25);
-  --med: rgba(128, 128, 128, 0.125);
-  --active: rgba(0, 255, 0, 0.125);
+
   --baseKey: 1;
+
+  /* 2. Raw Swatches */
+  --sup: rgba(255, 240, 0, 0.33);
+  --sub: rgba(128, 32, 16, 0.33);
+  --md: rgba(96, 128, 160, 0.25);
+  --active: rgba(0, 128, 0, 0.125);
+
+  /* 3. Scheme Anchors & 4. Unified Octave Spread */
+  @media (prefers-color-scheme: light) {
+    --bg: rgb(255, 255, 255);
+    --fg: rgba(16, 24, 32, 0.66);
+    --med: rgba(128, 160, 255, 0.2);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    --bg: rgb(24, 16, 24);
+    --fg: rgba(160, 192, 192, 0.66);
+    --med: rgba(48, 32, 96, 0.2);
+  }
 }
 
 html,
 body {
   height: 100%;
   z-index: -9;
-  background-color: #fff;
+  background-color: var(--bg);
+  color: var(--fg);
 }
 
 main {
@@ -45,6 +64,7 @@ main {
   aside,
   fieldset {
     padding: var(--u2);
+    background-color: var(--med);
   }
 
   section,
@@ -97,8 +117,15 @@ main {
   aside {
     position: absolute;
     left: 100%;
-    background: var(--med);
+    background: var(--md);
     height: 12rem;
+    z-index: 1;
+  }
+
+  iframe[sandbox] {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    color: var(--sub);
   }
 
   /* counter */
@@ -109,7 +136,7 @@ main {
     &:after {
       /* fix overflow height */
       counter-increment: section;
-      content: '::' counter(section);
+      content: "::" counter(section);
       display: block;
       clear: both;
       /* and troubleshoot toSvg */
@@ -125,9 +152,9 @@ main {
     border-radius: 0;
   }
 
-  input[type='text'],
-  input[type='button'],
-  input[type='reset'],
+  input[type="text"],
+  input[type="button"],
+  input[type="reset"],
   button,
   select {
     appearance: none;
@@ -145,7 +172,13 @@ main {
     td,
     th {
       padding: var(--u1);
+      vertical-align: top;
     }
+  }
+
+  #test model-viewer,
+  #test script {
+    display: block;
   }
 
   ul {
@@ -241,7 +274,7 @@ main {
         image-rendering: pixelated;
         background-blend-mode: multiply;
         /*background-attachment: fixed; toCanvas style conflicts inconsistent */
-        background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAIElEQVQYV2Nk+M/QwMDI0MAABYxgGkkQIoAkiBCACgIABm4HhEEa4PgAAAAASUVORK5CYII=');
+        background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAIElEQVQYV2Nk+M/QwMDI0MAABYxgGkkQIoAkiBCACgIABm4HhEEa4PgAAAAASUVORK5CYII=");
         background-size: auto 10vmin;
         /* 10vmin may be more compatible */
         background-position: -10vmin -10vmin;
@@ -259,7 +292,7 @@ main {
         /* on (filter doesn't toCanvas) */
         flex-grow: 4;
         opacity: 100%;
-        animation: slider 3s linear infinite;
+        animation: slider 6s linear infinite;
 
         img,
         picture,
@@ -338,7 +371,7 @@ LAYOUT (may need global scope for css3d?) */
   }
 
   .blink {
-    border: 0.125rem dashed red;
+    border: 0.125rem dashed var(--sub);
     animation: blink 3s linear infinite;
     opacity: 1;
   }
@@ -432,8 +465,14 @@ EFFECTS, ANIMATION */
 }
 
 @keyframes slider {
+  25% {
+    transform: translate(0, 4em);
+  }
   50% {
-    transform: translate(0, -0.5em);
+    transform: translate(0, 0em);
+  }
+  75% {
+    transform: translate(0, -4em);
   }
 }
 
@@ -525,8 +564,7 @@ model-viewer {
 }
 
 .bgnormal {
-  background-image: linear-gradient(to right, rgba(255, 0, 0, 0), rgba(255, 0, 0, 0.5)),
-    linear-gradient(to bottom, rgba(0, 255, 0, 0), rgba(0, 255, 0, 0.5)), linear-gradient(rgb(128, 128, 255), rgb(128, 128, 255));
+  background-image: linear-gradient(to right, rgba(255, 0, 0, 0), rgba(255, 0, 0, 0.5)), linear-gradient(to bottom, rgba(0, 255, 0, 0), rgba(0, 255, 0, 0.5)), linear-gradient(rgb(128, 128, 255), rgb(128, 128, 255));
 }
 
 .lil-gui.root {
@@ -537,11 +575,20 @@ model-viewer {
   div:before,
   div:after {
     /* CDN serves garbage after throttling (arrow) */
-    content: '' !important;
+    content: "" !important;
   }
 }
 
 /* test: reflow, update */
+* {
+  transition: background-color 125ms ease-out;
+}
+[data-bloom] {
+  transition: none;
+  background-color: rgba(255, 192, 0, 0.5);
+  /*animation: active 0.033s linear 2 alternate;*/
+}
+
 .mp-unstyle {
   .hinge {
     animation: hinge 12s linear infinite;
