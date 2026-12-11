@@ -1,4 +1,4 @@
-import { mpos } from './mpos.js'
+import { mpos } from 'mpos.js'
 
 //
 // Load template

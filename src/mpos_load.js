@@ -3,7 +3,7 @@
  * @author KuThPa
  */
 
-import { mpvar, mpClone } from "./src/mpos.js";
+import { mpvar, mpClone } from "mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 

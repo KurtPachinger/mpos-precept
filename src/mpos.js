@@ -4,7 +4,7 @@
  */
 
 //import "./mpos.css"
-import { mpload } from "./src/mpos_load.js";
+import { mpload } from "mpos_load.js";
 
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, uniform, instanceColor, mix, vec4, add, mul, div, positionWorld, modelWorldMatrix, clamp, float } from "three/tsl";
