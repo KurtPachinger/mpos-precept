@@ -231,9 +231,11 @@ main {
   /* accents */
   h2,
   details {
-    border-top: var(--u1) solid var(--sup);
+    /* border-top: var(--u1) solid var(--sup); */
+    box-shadow: inset var(--sup) 0 var(--u1);
     font-style: normal;
     font-weight: normal;
+    padding-top: var(--u1);
   }
 
   .sup,
@@ -581,12 +583,12 @@ model-viewer {
 
 /* test: reflow, update */
 [data-bloom] {
-    outline: 1px solid transparent;
-    transition: outline-color 220ms ease-out;
+  outline: 1px solid transparent;
+  transition: outline-color 220ms ease-out;
 }
 [data-bloom="true"] {
-    outline-color: rgba(0, 255, 255, 0.85);
-    transition: none; /* instant attack on active frame, smooth 220ms decay on idle */
+  outline-color: rgba(0, 255, 255, 0.85);
+  transition: none; /* instant attack on active frame, smooth 220ms decay on idle */
 }
 
 .mp-unstyle {

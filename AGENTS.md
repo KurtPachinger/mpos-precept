@@ -46,7 +46,7 @@ Heuristic sieve with guarded bloom filter.
 
 | Path       | Entry Point    | Critical Flow                                                                                                                                  |
 | :--------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| **State**  | `mpvar`        | Core access (`grade`, `time`, `opt`, `tool`, `cache`) plus Three.js.                                                                           |
+| **State**  | `mpvar`        | Core access (`grade`, `time`, `opt`, `tool`, `cache`) plus ThreeJS.                                                                           |
 | **Boot**   | `mpos.init`    | Initializes `Scene` assets, `Material` effects, and `Controls` events.                                                                         |
 | **Build**  | `mpos.mod.add` | Grades `precept` rules (`treeDeep`, `uv.mip`) for `major.atlas` (`InstancedMesh`) vs. `major.other` (`Mesh`/`CSS3D`) and scripts.              |
 | **Map**    | `mpos.set`     | Updates `rect` differs (per `frame`) via `inPolar` (visibility `1–4`), `css` (flags `ux.u`), and `box` (matrix and custom `loader` instances). |

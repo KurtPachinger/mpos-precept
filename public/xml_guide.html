@@ -24,39 +24,37 @@
   }
   #tooltip {
     transition:
-      top 2s,
-      left 2s;
-    top: 0%;
-    position: sticky;
-    float: right;
-    z-index: 9;
+      top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    position: absolute;
+    top: 0px;
+    left: 0px;
+    z-index: 99;
     margin: 0;
     white-space: nowrap;
+    display: inline-block;
+    font-size: 1.15rem;
+    background: rgba(255, 255, 0, 0.92);
+    color: #000;
+    border-radius: 0.25em;
+    padding: 0.4em 0.65em 0.3em;
+    line-height: 1.2;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
 
-    picture {
-      font-size: 1.25rem;
-      background: rgba(255, 255, 0, 0.5);
-      border-radius: 0.25em;
-      padding: 0.25em;
-      line-height: 1;
-      position: absolute;
-      big {
-        vertical-align: middle;
-      }
-    }
-    :after {
-      content: "";
+    .bar {
       position: absolute;
       top: 0;
       right: 0;
-      background-color: yellow;
       height: 0.25em;
-
-      animation: timer 10s 1 linear;
+      width: 100%;
+      background-color: #ff6600;
+      transform-origin: right center;
+      animation: timer 10s linear forwards;
     }
   }
   .focus {
-    box-shadow: inset 0 0 0 0.25rem rgba(255, 0, 0, 0);
+    box-shadow: inset 0 0 0 0.25rem rgba(255, 255, 0, 0.9) !important;
     animation: blink 1s 5;
   }
   @keyframes tweening {
@@ -65,21 +63,27 @@
     }
   }
   @keyframes blink {
+    0%,
+    100% {
+      box-shadow: inset 0 0 0 0.25rem rgba(255, 0, 0, 0.15);
+    }
     50% {
       box-shadow: inset 0 0 0 0.25rem rgba(255, 255, 0, 1);
     }
   }
   @keyframes timer {
     0% {
-      width: 100%;
+      transform: scaleX(1);
+      background-color: #ff6600;
     }
     100% {
-      width: 0%;
+      transform: scaleX(0);
       background-color: red;
     }
   }
 </style>
-<figure id="tooltip">
+<figure id="tooltip" class="mp-poster">
+  <span class="bar"></span>
   <picture><big>📎</big>Hello! Willkommen!</picture>
 </figure>
 <nav>
@@ -122,116 +126,71 @@
 <template>
   <script>
     //_THREE_
-    // Options: reset view and autoplay timer
-    const { opt, cache, controls, camera, fov } = mpvar;
-    opt.selector = "main";
-    opt.inPolar = 3;
-    opt.arc = 0;
-    opt.delay = 125;
+    const { controls, camera, fov } = mpvar;
+    const prevCam = camera.position.clone();
+    const prevTarget = controls.target.clone();
 
-    document.body.scrollIntoView();
-    camera.position.set(fov.width / 2, -fov.height / 2, 1000);
+    window.scrollTo(0, 0);
+    camera.position.set(fov.width * 0.5, -fov.height * 0.5, 900);
+    controls.target.set(fov.width * 0.5, -fov.height * 0.5, 0);
     controls.update();
 
-    let target;
     const tooltip = document.querySelector("#tooltip");
-    const meta = {
-      introduction: {
-        picture: "<big>📎</big>Hello! Willkommen!",
-        focus: "body",
-        inset: "0%",
-      },
-      controls: {
-        picture: "<big>🎚️</big>Controls affect FPS",
-        focus: ".lil-gui",
-        inset: "10%",
-      },
-      events: {
-        picture: "<big>👆</big>Events raycast map",
-        focus: "#atlas",
-        inset: "20%",
-      },
-      fnvar: {
-        picture: "<big>⚙️</big>Environment hook",
-        focus: "#mp",
-        inset: "30%",
-      },
-    };
+    const nav = document.querySelector("nav");
+    const slides = [...document.querySelectorAll("main > section")];
+    const meta = [
+      { picture: "<big>📎</big>Hello! Willkommen!", focus: "nav" },
+      { picture: "<big>🎚️</big>Controls affect FPS", focus: ".lil-gui" },
+      { picture: "<big>👆</big>Events raycast map", focus: "#atlas" },
+      { picture: "<big>⚙️</big>Environment hook", focus: "#mp" },
+    ];
 
-    const slides = setInterval(slide, 10000);
+    let step = 0;
+    let target = slides[0];
 
-    function slide() {
-      // get slide
-      let current = document.querySelector("section.current");
+    function reveal(i) {
+      slides.forEach((s, idx) => s.classList.toggle("current", idx === i));
+      document.querySelectorAll(".focus").forEach((el) => el.classList.remove("focus"));
 
-      if (current) {
-        current.classList.remove("current");
+      target = slides[i];
+      if (!target) {
+        clearInterval(timer);
+        if (tooltip) tooltip.innerHTML = `<picture><big>📎</big>END OF SLIDES</picture>`;
+        return;
+      }
 
-        // advance slide
-        const next = current.nextElementSibling;
-        if (next) {
-          next.classList.add("current");
-          reveal(next);
-        } else {
-          // end of slideshow
-          clearInterval(slides);
+      target.scrollIntoView({ behavior: "instant", block: "center" });
+      document.querySelector(meta[i].focus)?.classList.add("focus");
 
-          // outro
-          tooltip.querySelector("picture").innerHTML = "<big>📎</big>END OF SLIDES";
-          tooltip.style.top = "50%";
-        }
-      } else {
-        //clearInterval(slides)
-        current = document.querySelector("section#introduction");
-        if (current) {
-          current.classList.add("current");
-          reveal(current);
-
-          console.log("slide", current.id);
-        } else {
-          // DOM changed... perhaps user navigated away?
-          clearInterval(slides);
-          //cache.delete('onBeforeRender')
-          obr.cam = null;
-        }
+      if (tooltip) {
+        const host = (tooltip.offsetParent || document.body).getBoundingClientRect();
+        const h2 = (target.querySelector("h2") || target).getBoundingClientRect();
+        const side = (nav || target).getBoundingClientRect();
+        tooltip.innerHTML = `<span class="bar"></span><picture>${meta[i].picture}</picture>`;
+        tooltip.style.left = `${Math.round(side.right - host.left + 16)}px`;
+        tooltip.style.top = `${Math.round(h2.top - host.top)}px`;
+        if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
       }
     }
 
-    function reveal(which) {
-      which.scrollIntoView();
-      target = which;
+    reveal(0);
+    const timer = setInterval(() => reveal(++step), 10000);
+    signal.addEventListener("abort", () => clearInterval(timer), { once: true });
 
-      // tooltip
-
-      const ttMeta = meta[which.id];
-      tooltip.querySelector("picture").innerHTML = ttMeta.picture;
-
-      const focusCurrent = document.querySelector(".focus");
-      if (focusCurrent) focusCurrent.classList.remove("focus");
-
-      const focus = document.querySelector(ttMeta.focus);
-      if (focus) focus.classList.add("focus");
-
-      // position
-      tooltip.style.top = ttMeta.inset;
-    }
-
-    //
-    // Animation Frameloop Callback
-
-    const obr = cache.get("onBeforeRender");
-    obr.cam = function () {
-      // look at current slide smoothly
-
-      if (target && target.classList.contains("current")) {
-        const bound = target.getBoundingClientRect();
-        const x = bound.x + bound.width / 2;
-        const y = -(bound.y + bound.height / 2);
-
-        // bug: updates blocks texture update (i.e. Controls.target.lerp)?
-        controls.target.lerp(new THREE.Vector3(x, y, 0), 0.5);
+    return {
+      opts: { selector: "main", inPolar: 3, arc: 0, delay: 125 },
+      onBeforeRender() {
+        if (!target) return;
+        const b = (target.querySelector("h2") || target).getBoundingClientRect();
+        controls.target.lerp({ x: b.x + b.width * 0.5, y: -(b.y + b.height * 0.5), z: 0 }, 0.25);
+        camera.lookAt(controls.target);
+      },
+      unload() {
+        document.querySelectorAll(".focus").forEach((el) => el.classList.remove("focus"));
+        camera.position.copy(prevCam);
+        controls.target.copy(prevTarget);
         controls.update();
-      }
+      },
     };
   </script>
 </template>

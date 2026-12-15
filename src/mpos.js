@@ -4,7 +4,8 @@
  */
 
 //import "./mpos.css"
-import { mpLoad, mpRange, mpUse, mpBundle } from "./mp.js";
+import { doLoad } from "./mpos_load.js";
+import { toRange, toMay, toBundle } from "./mpos_part.js";
 
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, uniform, instanceColor, mix, vec4, add, mul, div, positionWorld, modelWorldMatrix, clamp, float } from "three/tsl";
@@ -290,7 +291,7 @@ const mpvar = {
           mpvar.tool.load(v, { node: load.node, io: load.io });
         } else {
           let idx;
-          if (term instanceof mpRect) {
+          if (term instanceof Rect) {
             // expected query but got rect
             // o[delist,enlist] {...children} ?
             continue;
@@ -370,10 +371,10 @@ const mpvar = {
 
       if (opts.io === "xml") {
         // document fragment
-
         return fetch(`${import.meta.env.BASE_URL}${packet}`)
           .then((response) => response.text())
-          .then((html) => {
+          .then(async (html) => {
+            if (mpvar.grade) await mpvar.tool.end(mpvar.grade, "grade");
             document.querySelector(opts.node).innerHTML = html;
           })
           .catch((error) => {
@@ -585,10 +586,38 @@ const mpvar = {
 
           case "grade":
           default: {
-            const roots = grade?.group ? [grade.group] : scene?.children.filter((obj) => obj.isGroup) || [];
+            if (grade) grade.wait = false;
+            // 1. Abort template timers/listeners & run foreign unload hooks stored in mpvar.cache
+            grade?.abort?.abort();
+
+            const obr = mpvar.cache.get("onBeforeRender");
+            if (obr) {
+              for (const k of Object.keys(obr)) delete obr[k];
+            }
+            for (const [key, entry] of mpvar.cache) {
+              if (key.startsWith("foreign_")) {
+                try {
+                  entry.unload?.();
+                } catch (err) {
+                  console.warn("unload:", key, err);
+                }
+                mpvar.cache.delete(key);
+              }
+            }
+
+            // 2. Dispose non-DOM foreign Object3Ds (e.g. adslot cubes, custom passes) & grade.group
+            const roots = [grade?.foreign, grade?.group].filter(Boolean);
+            if (!roots.length && scene) roots.push(...scene.children.filter((obj) => obj.isGroup));
             for (const root of roots) {
               root.traverse(dispose);
               root.removeFromParent();
+            }
+
+            // 3. Restore baseline mpvar.opt so previous template overrides don't bleed forward
+            if (mpvar.optDefaults) {
+              Object.assign(mpvar.opt, mpvar.optDefaults);
+              if (mpvar.uCurve) mpvar.uCurve.value = mpvar.opt.arc;
+              mpvar.time.delay = mpvar.opt.delay;
             }
 
             if (grade?.el?.querySelectorAll) {
@@ -598,9 +627,7 @@ const mpvar = {
             if (grade) {
               mpvar.rendererCSS?.domElement.querySelectorAll(`[data-batch="${grade.batch}"]`).forEach((el) => el.remove());
               grade.atlas?.canvas?.remove?.();
-              if (grade.atlas?.drain) {
-                grade.atlas?.drain?.queue.clear();
-              }
+              grade.atlas?.drain?.queue.clear();
               grade.atlas?.shared?.clear();
               ["atlas", "other", "queue", "revoke"].forEach((k) => grade.major[k].clear());
               grade.major.text = new WeakMap();
@@ -901,6 +928,15 @@ const mpos = {
       });
     }
 
+    mpvar.optDefaults = Object.freeze({
+      depth: opt.depth,
+      inPolar: opt.inPolar,
+      arc: opt.arc,
+      delay: opt.delay,
+      bloom: opt.bloom,
+      pointer: opt.pointer,
+    });
+
     mpvar.time.delay = opt.delay;
 
     //  resolve(opts)
@@ -972,16 +1008,32 @@ const mpos = {
        * Parse formatted instructions (first, on add)
        * @param {(Comment|HTMLTemplateElement)} node #comment or template script
        */
-      parse: function (node) {
-        console.log("%cparse: " + (node.content || node).textContent.slice(0, 16), "color: #fff; background-color: #444;");
+      parse: function (node, grade = mpvar.grade) {
         try {
           const scriptNode = node.content ? node.content.querySelector("script") : null;
           const text = scriptNode ? scriptNode.textContent : node.textContent;
+          if (!grade || !text || !text.includes("//_THREE_")) return;
 
-          if (text && text.includes("//_THREE_")) {
-            //new Function(text)();
-            const fn = new Function("THREE", "mpvar", "mpos", text);
-            fn(THREE, mpvar, mpos);
+          const key = `foreign_${this.simhash(text)}`;
+          const abort = (grade.abort ||= new AbortController());
+          const foreign = (grade.foreign ||= Object.assign(new THREE.Group(), { name: "foreign" }));
+          if (mpvar.scene && !foreign.parent) mpvar.scene.add(foreign);
+
+          const fn = new Function("THREE", "mpvar", "mpos", "foreign", "signal", `"use strict";\n${text}`);
+          const hooks = fn(THREE, mpvar, mpos, foreign, abort.signal);
+
+          if (hooks && typeof hooks === "object") {
+            if (hooks.opts) {
+              Object.assign(mpvar.opt, hooks.opts);
+              if (mpvar.uCurve) mpvar.uCurve.value = mpvar.opt.arc;
+              mpvar.time.delay = mpvar.opt.delay;
+            }
+            if (typeof hooks.onBeforeRender === "function") {
+              mpvar.cache.get("onBeforeRender")[key] = hooks.onBeforeRender;
+            }
+            if (typeof hooks.unload === "function") {
+              mpvar.cache.set(key, { unload: hooks.unload });
+            }
           }
         } catch (error) {
           console.log(error);
@@ -1014,7 +1066,7 @@ const mpos = {
 
     /**
      * Index nodes from selector
-     * @param {mpGrade} grade
+     * @param {Grade} grade
      * @param {Object} opts lambda access
      */
     treeFlat: function (grade, opts = {}) {
@@ -1033,7 +1085,7 @@ const mpos = {
           (grade.major.scripts ||= []).push(node);
         } else {
           // Prototype records state
-          const rect = new mpRect(node, {});
+          const rect = new Rect(node, {});
 
           if (mpos.set.inPolar(rect)) {
             // not empty
@@ -1078,7 +1130,7 @@ const mpos = {
     },
     /**
      * Recursive engine to grade nodes, per precept
-     * @param {mpGrade} grade
+     * @param {Grade} grade
      * @param {Object} opts lambda access
      */
     treeDeep: function (grade, opts = {}) {
@@ -1090,7 +1142,7 @@ const mpos = {
 
       /**
        * Apply rated class (major:minor) and ux priority, to map DOM:THREE
-       * @param {mpRect} rect
+       * @param {Rect} rect
        * @param {Number} z depth from root, per precept
        * @param {String} mat material type sets ux policy
        * @param {Boolean} unset toggle style quirks for transcribe process..?
@@ -1224,7 +1276,7 @@ const mpos = {
     },
     /**
      * Non-critical operations, as grade processes to sync
-     * @param {mpGrade} grade
+     * @param {Grade} grade
      */
     treeSort: function (grade) {
       const { atlas, rects } = grade;
@@ -1245,7 +1297,7 @@ const mpos = {
       const viewHelper = grade.el.getRootNode().body;
       if (!viewHelper.dataset["idx"]) {
         const idx = [viewHelper.nodeName, grade.batch, new Date().getTime()].join("_");
-        const rect = new mpRect(viewHelper, { idx: idx, major: "other", minor: "wire", z: -9, fix: true, add: 1 });
+        const rect = new Rect(viewHelper, { idx: idx, major: "other", minor: "wire", z: -9, fix: true, add: 1 });
         viewHelper.setAttribute("data-idx", idx);
         mpos.set.inPolar(rect);
         //rect.ux.i = 1;
@@ -1264,7 +1316,7 @@ const mpos = {
 
       // Run parsed //_THREE_ scripts now that all [data-idx] & rects are indexed
       if (grade.major.scripts?.length) {
-        for (const node of grade.major.scripts) this.precept.parse(node);
+        for (const node of grade.major.scripts) this.precept.parse(node, grade);
         grade.major.scripts.length = 0;
       }
     },
@@ -1286,7 +1338,7 @@ const mpos = {
 
       // grade:
       const isAppend = "grade" in opts;
-      let grade = opts.grade || (isAppend ? mpvar.grade : new mpGrade(opts));
+      let grade = opts.grade || (isAppend ? mpvar.grade : new Grade(opts));
       if (isAppend && !grade) return;
 
       //
@@ -1374,6 +1426,7 @@ const mpos = {
           instanced.setColorAt(i, white);
         }
         //}
+        instanced.frustumCulled = false;
 
         // Shader Atlas
         instanced.userData.shader = shader;
@@ -1391,9 +1444,9 @@ const mpos = {
         //
         // BUBKOO V2 RENDERER
         htmlToImage.getFontEmbedCSS(grade.el).then((CSS) => {
-          mpClone.fontEmbedCSS = CSS; // async
+          Clone.fontEmbedCSS = CSS; // async
         });
-        atlas.renderer = htmlToImage.createRenderer(mpClone);
+        atlas.renderer = htmlToImage.createRenderer(Clone);
 
         //
         // TODO: BundleGroup.static
@@ -1434,8 +1487,7 @@ const mpos = {
       mpvar.time.reset();
       if (!opts.grade) mpos.step.sync(grade);
 
-      const toFrames = mpos.ux.timers.delay;
-      if (opt.delay && !toFrames.length) {
+      if (opt.delay) {
         mpos.ux.reflow({ type: "delay", value: opt.delay });
       }
 
@@ -1447,7 +1499,7 @@ const mpos = {
   set: {
     /**
      * Rank visibility of elements in viewport
-     * @param {mpRect} rect
+     * @param {Rect} rect
      * @param {Array} control plot to allocate unsized orphans
      * @returns {Number} visibility 1-4 (stop 3.5 is bleed)
      */
@@ -1527,12 +1579,12 @@ const mpos = {
     },
     /**
      * Register assigned data-idx, for queue updates
-     * @param {mpGrade} grade
-     * @param {mpRect} rect
+     * @param {Grade} grade
+     * @param {Rect} rect
      */
     key: function (grade, rect) {
       // Batch revocation path (called from step.rate when grade.major.revoke.size > 0)
-      if (rect.revoke || rect.state & mpRect.ST_REVOKED) {
+      if (rect.revoke || rect.state & Rect.ST_REVOKED) {
         // Pass rect.idx if revoking a specific rect, or undefined to flush grade.major.revoke batch
         mpvar.tool.end(grade, "revoke", rect.idx);
         return;
@@ -1559,24 +1611,24 @@ const mpos = {
                 mip = "+0.25";
               }
             }
-            rect.uv = mpRect.makeUv(mip);
+            rect.uv = Rect.makeUv(mip);
           } else if (rect.minor === "self") {
             const style = rect.css.style || window.getComputedStyle(rect.el);
             const isStyled = style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)";
-            if (isStyled) rect.uv = mpRect.makeUv("+0.25");
+            if (isStyled) rect.uv = Rect.makeUv("+0.25");
           }
         } else if (rect.major === "other") {
           rect.add = 1;
         }
 
-        rect.state |= mpRect.ST_KEYED;
+        rect.state |= Rect.ST_KEYED;
         _major_.add(key);
       }
     },
 
     /**
      * Path to update or create geometry
-     * @param {mpRect} rect
+     * @param {Rect} rect
      * @param {Object} opts frame (or lambda flags)
      */
     box: Object.assign(
@@ -1588,7 +1640,7 @@ const mpos = {
         // shallow: pre-qualified in step.rate (!matrix, phase/tween or idle), !pending creation
 
         const hasScroll = Boolean(opts.scroll || mpvar.grade?.major.queue.has("scroll") || mpvar.grade?.major.queue.has("resize"));
-        const { skipCss, skipXform } = BLOOM.gate(rect, opts.frame, hasScroll);
+        const { skipCss, skipXform } = Bloom.gate(rect, opts.frame, hasScroll);
         if (!skipCss) mpos.set.css(rect, opts.frame, opt.bloom);
 
         //
@@ -1668,7 +1720,7 @@ const mpos = {
             }
           }
         } else {
-          // Standalone dummy fallback (e.g. mpLoad offscreen decode)
+          // Standalone dummy fallback (e.g. Load offscreen decode)
           dummyAtlas.rotation.set(0, 0, 0);
           dummyAtlas.scale.set(1, 1, 1);
           object = dummyAtlas;
@@ -1781,7 +1833,7 @@ const mpos = {
           obj.updateMatrix();
         }
 
-        if (skipXform) return BLOOM.SKIP_XFORM;
+        if (skipXform) return Bloom.SKIP_XFORM;
         //
         // Matrix Frame Update
         transform(object);
@@ -1793,8 +1845,8 @@ const mpos = {
           // Load Additional Resource (async)
           if (rect.minor === "loader") {
             bprop = rect.obj;
-            mpLoad(rect, object);
-            // NOTE: mpLoad callback now handles rect.add++ >= 2
+            doLoad(rect, object);
+            // NOTE: Load callback now handles rect.add++ >= 2
           } else {
             // wire, native CSS3D (group already in grade.group, or replace with object)
 
@@ -1822,7 +1874,7 @@ const mpos = {
     ),
     /**
      * Bubble phase to accumulate matrix/style for differs (pre/post) to enqueue
-     * @param {mpRect} rect
+     * @param {Rect} rect
      * @param {Number} frame pointer reflow or delay
      * @param {Boolean} flash shallow propagation
      */
@@ -2040,14 +2092,14 @@ const mpos = {
           };
 
           // Propagate child/parent cascade flag down to descendants in this top-down pass
-          if (parentRect?.bloom?.mask & (BLOOM.F_PUSH | BLOOM.F_XFORM)) {
-            rect.bloom.mask |= BLOOM.F_PUSH;
+          if (parentRect?.bloom?.mask & (Bloom.F_PUSH | Bloom.F_XFORM)) {
+            rect.bloom.mask |= Bloom.F_PUSH;
           }
-          BLOOM.classify(rect);
-          if (rect.bloom?.mask & BLOOM.F_PUSH) ux.u.add("tween");
+          Bloom.classify(rect);
+          if (rect.bloom?.mask & Bloom.F_PUSH) ux.u.add("tween");
           /*
           if (bloom && opt.bloom) {
-            rect.el.toggleAttribute("data-bloom", rect.bloom.code !== BLOOM.NONE);
+            rect.el.toggleAttribute("data-bloom", rect.bloom.code !== Bloom.NONE);
           } else if (rect.el.hasAttribute("data-bloom")) {
             rect.el.removeAttribute("data-bloom");
           }
@@ -2070,7 +2122,7 @@ const mpos = {
      * update matrix manually
      */
     use: function (object, off) {
-      mpUse(object, off);
+      toMay(object, off);
     },
     /**
      * RawShaderMaterial atlas which updates from mipmap/uvw (deprecated by TSL Node)
@@ -2162,7 +2214,7 @@ const mpos = {
   step: {
     /**
      * Construct policy to qualify phase (capture/bubble), and update traversal conditions of ux properties: view, style, matrix
-     * @param {mpGrade} grade
+     * @param {Grade} grade
      * @param {Object} step sync state
      */
     rate: Object.assign(
@@ -2170,7 +2222,7 @@ const mpos = {
         const { tool, time, opt } = mpvar;
         const { children } = rate.scratch;
 
-        BLOOM.sync(opt.bloom, grade);
+        Bloom.sync(opt.bloom, grade);
 
         const gate = step.syncFPS === 0 || (step.queue.has("delay") && time.st.gate) || (step.queue.has("scroll") && time.st.pingpong);
 
@@ -2191,12 +2243,12 @@ const mpos = {
 
         for (const [idx, rect] of grade.rects) {
           if (!rect || !rect.el || !rect.el.isConnected) {
-            rect.state |= mpRect.ST_REVOKED;
+            rect.state |= Rect.ST_REVOKED;
             grade.major.revoke.add(rect.idx);
             continue;
           }
 
-          const b = BLOOM.decay(rect, fuseOpen);
+          const b = Bloom.decay(rect, fuseOpen);
           const { ux } = rect;
 
           const wasPolar = rect.inPolar + 0.5 >= grade.inPolar;
@@ -2211,7 +2263,7 @@ const mpos = {
           mpos.set.inPolar(rect);
           const inPolar = rect.inPolar + 0.5 >= grade.inPolar;
 
-          if (inPolar && !(rect.state & mpRect.ST_KEYED)) {
+          if (inPolar && !(rect.state & Rect.ST_KEYED)) {
             mpos.set.key(grade, rect);
             keyed = true;
           }
@@ -2222,7 +2274,7 @@ const mpos = {
             continue;
           }
 
-          const unpainted = inPolar && rect.major === "atlas" && !(rect.state & mpRect.ST_PAINTED) && !(rect.state & mpRect.ST_DIRTY);
+          const unpainted = inPolar && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED) && !(rect.state & Rect.ST_DIRTY);
           const boundaryCrossed = wasPolar !== inPolar;
           const dirtyIn = dirtyBroad || boundaryCrossed || rect.frame < 0 || unpainted || (inPolar && phase);
           if (!dirtyIn) {
@@ -2232,7 +2284,7 @@ const mpos = {
 
           // Pre-qualify before set.css: skip set.css on genuinely idle rects between fuse sweeps
           const entry = mpos.set.css.scratch?.cache.get(rect);
-          if (!BLOOM.preQualify(rect, grade, fuseOpen, boundaryCrossed, phase, entry)) {
+          if (!Bloom.preQualify(rect, grade, fuseOpen, boundaryCrossed, phase, entry)) {
             rect.frame = step.frame;
             if (unpainted) {
               step.basePaint = true;
@@ -2241,7 +2293,7 @@ const mpos = {
             continue;
           }
 
-          b.mask |= BLOOM.F_WAVE;
+          b.mask |= Bloom.F_WAVE;
           if (!wasPolar && inPolar) ux.o++;
           mpos.set.css(rect, step.frame, opt.bloom);
           if (unpainted) step.basePaint = true;
@@ -2297,7 +2349,7 @@ const mpos = {
                 const push_back = grade.rects.get(node_capt.push_back);
                 const energyOk = time.quality > 0.33 && Boolean(time.st.flush.fuse);
                 push_back.ux.u.add("tween");
-                BLOOM.infect(push_back, energyOk);
+                Bloom.infect(push_back, energyOk);
                 step.queue.add(push_back.idx);
               }
             }
@@ -2389,10 +2441,10 @@ const mpos = {
 
       function bprop(rect) {
         // 1. Skip if this specific rect already has an in-flight toSvg decode
-        if (rect.state & mpRect.ST_DIRTY) return false;
+        if (rect.state & Rect.ST_DIRTY) return false;
 
         // 2. Initial paint
-        if (!(rect.state & mpRect.ST_PAINTED)) return true;
+        if (!(rect.state & Rect.ST_PAINTED)) return true;
 
         // 3. Bleed zone (3.5) vs. Trim viewport (4.0)
         if (rect.inPolar + 0.5 < grade.inPolar) return false;
@@ -2426,7 +2478,7 @@ const mpos = {
         if (rect?.uv?.mip && bprop(rect)) {
           const isPhase = rect.ux.u.has("phase");
           const isTween = rect.ux.u.has("tween");
-          const prio = isPhase || !(rect.state & mpRect.ST_PAINTED) ? 0 : 1;
+          const prio = isPhase || !(rect.state & Rect.ST_PAINTED) ? 0 : 1;
           candidates.push({ rect, prio, isPhase, isTween });
         }
       }
@@ -2461,7 +2513,7 @@ const mpos = {
             uv.y = hit.slot.y;
             uv.wX = hit.slot.wX;
             uv.wY = hit.slot.wY;
-            rect.state = (rect.state & ~mpRect.ST_DIRTY) | mpRect.ST_CELL | mpRect.ST_PAINTED;
+            rect.state = (rect.state & ~Rect.ST_DIRTY) | Rect.ST_CELL | Rect.ST_PAINTED;
             rect.ux.o = 0;
             rect.ux.u.delete("phase");
             rect.ux.u.delete("tween");
@@ -2474,7 +2526,7 @@ const mpos = {
         rect.ux.o = 0;
         rect.ux.u.delete("phase");
         rect.ux.u.delete("tween");
-        rect.state |= mpRect.ST_DIRTY;
+        rect.state |= Rect.ST_DIRTY;
         pendingInBatch++;
 
         let sharedEntry = null;
@@ -2482,10 +2534,10 @@ const mpos = {
         const release = (painted = false) => {
           if (done) return;
           done = true;
-          rect.state &= ~mpRect.ST_DIRTY;
+          rect.state &= ~Rect.ST_DIRTY;
           if (painted) {
             batchDecoded++;
-            rect.state |= mpRect.ST_PAINTED;
+            rect.state |= Rect.ST_PAINTED;
             if (sharedEntry) sharedEntry.ready = true;
           }
           if (--pendingInBatch <= 0) {
@@ -2542,7 +2594,7 @@ const mpos = {
         uv.y = slot.y;
         uv.wX = slot.wX;
         uv.wY = slot.wY;
-        rect.state |= mpRect.ST_CELL;
+        rect.state |= Rect.ST_CELL;
         const mm = atlas.uv[uv.mip];
 
         let options = { style: {} };
@@ -2560,11 +2612,11 @@ const mpos = {
         }
 
         if (rect.minor === "self" || rect.minor === "child") {
-          options.filter = mpClone.filterRoot;
-          options.onClone = mpClone.cloneRoot;
-          options.stylePropertiesForNode = (source) => mpClone.styleRoot;
+          options.filter = Clone.filterRoot;
+          options.onClone = Clone.cloneRoot;
+          options.stylePropertiesForNode = (source) => Clone.styleRoot;
         } else {
-          mpClone.lod(rect, options, totalBatch > 32 ? c / totalBatch : 0);
+          Clone.lod(rect, options, totalBatch > 32 ? c / totalBatch : 0);
         }
 
         atlas.renderer
@@ -2592,7 +2644,7 @@ const mpos = {
 
     /**
      * Process geometry matrix, texture, and event targets
-     * @param {mpGrade} grade
+     * @param {Grade} grade
      * @param {Object} step sync state
      * @param {Boolean} paint atlas breakpoint
      */
@@ -2614,7 +2666,7 @@ const mpos = {
 
       /**
        * Backpropagate: broad queue is rated early, so prune categorical... or bypass (lossy determinism) with flush for holistic reconcile
-       * @param {mpRect} rect
+       * @param {Rect} rect
        * @returns {Boolean} keep in queue
        */
       function bprop(rect) {
@@ -2626,7 +2678,7 @@ const mpos = {
       let hasCSS3D;
 
       for (const [idx, rect] of rects) {
-        if (!rect || rect.state & mpRect.ST_REVOKED || !rect.major) continue;
+        if (!rect || rect.state & Rect.ST_REVOKED || !rect.major) continue;
 
         const isAtlas = rect.major === "atlas";
         //time.st.pingpong?
@@ -2707,23 +2759,23 @@ const mpos = {
           let box;
           if (rate || inPolar) {
             box = mpos.set.box(rect, { frame: frame, i: i });
-            if (box && box !== BLOOM.SKIP_XFORM) {
+            if (box && box !== Bloom.SKIP_XFORM) {
               instanced.setMatrixAt(i, box.matrix);
-              mpRange.mark(0, i);
+              toRange.mark(0, i);
             }
           }
           if (opt.bloom) {
-            const code = typeof rect.bloom === "object" ? rect.bloom.code : BLOOM.NONE;
-            const hex = BLOOM.swatch(code);
+            const code = typeof rect.bloom === "object" ? rect.bloom.code : Bloom.NONE;
+            const hex = Bloom.swatch(code);
             instanced.getColorAt(i, swatch.old);
             if (hex) {
               swatch.old.setStyle(hex);
               instanced.setColorAt(i, swatch.old);
-              mpRange.mark(1, i);
+              toRange.mark(1, i);
             } else if (swatch.old.r !== 1 || swatch.old.g !== 1 || swatch.old.b !== 1) {
               swatch.old.setRGB(1, 1, 1);
               instanced.setColorAt(i, swatch.old);
-              mpRange.mark(1, i);
+              toRange.mark(1, i);
             }
           }
 
@@ -2750,7 +2802,7 @@ const mpos = {
             // differ colors update
             if (!tool.eq(swatch.old, { diff: swatch.new })) {
               instanced.setColorAt(i, swatch.new);
-              mpRange.mark(1, i);
+              toRange.mark(1, i);
             }
           }
 
@@ -2762,7 +2814,7 @@ const mpos = {
           if (rate || inPolar) {
             if (uv || rect.minor === "self") {
               // rated structure/hierarchy crossed boundary
-              if (uv && rect.state & mpRect.ST_PAINTED && inPolar) {
+              if (uv && rect.state & Rect.ST_PAINTED && inPolar) {
                 x = uv.wX;
                 y = 1 - uv.wY;
                 z = uv.w;
@@ -2783,7 +2835,7 @@ const mpos = {
             const nz = z || 1;
             if (atlas.uvOffset.getX(i) !== nx || atlas.uvOffset.getY(i) !== ny || atlas.uvOffset.getZ(i) !== nz) {
               atlas.uvOffset.setXYZ(i, nx, ny, nz);
-              mpRange.mark(2, i);
+              toRange.mark(2, i);
             }
           }
 
@@ -2795,11 +2847,12 @@ const mpos = {
 
       //
       // Commit Updates
-      if (instanced.count !== count) {
+      if (instanced.count !== count || !time.st.flush.fuse) {
         instanced.count = count;
-        mpos.set.use(instanced);
+        instanced.computeBoundingBox();
+        instanced.computeBoundingSphere();
       }
-      mpRange.commit(instanced, atlas.uvOffset);
+      toRange.commit(instanced, atlas.uvOffset);
 
       if (!paint) {
         grade.hasCSS3D = hasCSS3D;
@@ -2807,8 +2860,6 @@ const mpos = {
         const { events } = mpos.ux.raycast;
         events.atlas = targetsAtlas;
         events.other = targetsOther;
-
-        //grade.wait = false; // in render(gate)
       }
 
       // SyncFPS feedback loop
@@ -2850,8 +2901,8 @@ const mpos = {
         queue.add(pointer);
         if (queue.size) step.sync(grade, pointer);
 
-        if (pointer === "delay" && e.value > 0) {
-          ux.reflow({ type: e.type, value: e.value });
+        if (pointer === "delay" && mpvar.opt.delay > 0) {
+          ux.reflow({ type: e.type, value: mpvar.opt.delay });
         }
       }
 
@@ -3105,8 +3156,8 @@ const mpos = {
       },
       {
         events: {
-          atlas: [], // instanceId -> mpRect (dense O(1) array)
-          other: new Map(), // data-idx   -> mpRect (O(1) map)
+          atlas: [], // instanceId -> Rect (dense O(1) array)
+          other: new Map(), // data-idx   -> Rect (O(1) map)
           synthetic: { rect: null, uv: null },
         },
         raycaster: new THREE.Raycaster(),
@@ -3194,7 +3245,7 @@ const mpos = {
   },
 };
 
-const BLOOM = Object.freeze({
+const Bloom = Object.freeze({
   NONE: 0, // idle: no DOM/style delta
   GREEN: 1, // kept: shallow diff pushed
   RED: 2, // evicted: matrix or fuse invalidated shallow path
@@ -3211,13 +3262,13 @@ const BLOOM = Object.freeze({
 
   // decay: stateless reset at rate entry; ttl > 0 survives 1 interlace skip
   decay(rect, fuseOpen) {
-    const b = rect.bloom && typeof rect.bloom === "object" ? rect.bloom : (rect.bloom = BLOOM.make());
+    const b = rect.bloom && typeof rect.bloom === "object" ? rect.bloom : (rect.bloom = Bloom.make());
     if (fuseOpen || b.ttl <= 0) {
       b.mask = 0;
-      b.code = BLOOM.NONE;
+      b.code = Bloom.NONE;
       b.ttl = 0;
     } else {
-      b.mask &= ~(BLOOM.F_WAVE | BLOOM.F_CSS);
+      b.mask &= ~(Bloom.F_WAVE | Bloom.F_CSS);
       b.ttl--;
     }
     return b;
@@ -3225,10 +3276,10 @@ const BLOOM = Object.freeze({
 
   // infect: child -> parent; brown only while energy holds
   infect(parent, energyOk) {
-    const b = parent.bloom && typeof parent.bloom === "object" ? parent.bloom : (parent.bloom = BLOOM.make());
-    b.mask |= BLOOM.F_PUSH;
+    const b = parent.bloom && typeof parent.bloom === "object" ? parent.bloom : (parent.bloom = Bloom.make());
+    b.mask |= Bloom.F_PUSH;
     b.ttl = energyOk ? 1 : 0;
-    b.code = energyOk ? BLOOM.BROWN : BLOOM.RED;
+    b.code = energyOk ? Bloom.BROWN : Bloom.RED;
   },
 
   // preQualify: exact live frame-N check before calling set.css (zero off-by-one lag)
@@ -3237,7 +3288,7 @@ const BLOOM = Object.freeze({
     if (rect.css.simhash || rect.ux.o > 0 || rect.ux.u.size > 0) return true;
     if (entry?.hasTween || entry?.wasPhase) return true;
     const b = rect.bloom;
-    if (b && (b.code !== BLOOM.NONE || (b.mask & BLOOM.F_PUSH) !== 0)) return true;
+    if (b && (b.code !== Bloom.NONE || (b.mask & Bloom.F_PUSH) !== 0)) return true;
 
     // Live layout/geometry delta check (catches drag-resize, inner form scroll, and sibling reflows immediately)
     const cur = rect.bound;
@@ -3250,20 +3301,20 @@ const BLOOM = Object.freeze({
 
   // classify: post-css; matrix wins -> evict shallow (runs regardless of opt.bloom)
   classify(rect) {
-    const b = rect.bloom && typeof rect.bloom === "object" ? rect.bloom : (rect.bloom = BLOOM.make());
-    b.mask |= BLOOM.F_CSS;
+    const b = rect.bloom && typeof rect.bloom === "object" ? rect.bloom : (rect.bloom = Bloom.make());
+    b.mask |= Bloom.F_CSS;
     const hasDiff = rect.ux.u.size > 0;
     const hasMatrix = rect.ux.u.has("matrix");
-    if (hasMatrix) b.mask |= BLOOM.F_XFORM;
+    if (hasMatrix) b.mask |= Bloom.F_XFORM;
 
-    if (!hasDiff && !(b.mask & BLOOM.F_PUSH)) {
-      b.code = BLOOM.NONE;
+    if (!hasDiff && !(b.mask & Bloom.F_PUSH)) {
+      b.code = Bloom.NONE;
     } else if (hasMatrix) {
-      b.code = BLOOM.RED; // evicted: full transform required
-    } else if (b.mask & BLOOM.F_PUSH && b.code === BLOOM.BROWN) {
-      b.code = BLOOM.BROWN; // keep spread tag for frame paint
+      b.code = Bloom.RED; // evicted: full transform required
+    } else if (b.mask & Bloom.F_PUSH && b.code === Bloom.BROWN) {
+      b.code = Bloom.BROWN; // keep spread tag for frame paint
     } else {
-      b.code = BLOOM.GREEN; // pushed: shallow material/atlas path
+      b.code = Bloom.GREEN; // pushed: shallow material/atlas path
     }
     return b;
   },
@@ -3275,19 +3326,19 @@ const BLOOM = Object.freeze({
     if (!b || typeof b !== "object") {
       return { skipCss: sameFrame, skipXform: false };
     }
-    const settledThisFrame = sameFrame && (b.mask & BLOOM.F_CSS) !== 0;
-    const shallow = (b.mask & BLOOM.F_WAVE) !== 0 && (b.mask & BLOOM.F_XFORM) === 0;
+    const settledThisFrame = sameFrame && (b.mask & Bloom.F_CSS) !== 0;
+    const shallow = (b.mask & Bloom.F_WAVE) !== 0 && (b.mask & Bloom.F_XFORM) === 0;
     const hasObj = rect.major === "atlas" || Boolean(rect.obj);
 
     const skipCss = sameFrame;
-    const skipXform = settledThisFrame && shallow && !hasScroll && hasObj && rect.frame >= 0 && b.code !== BLOOM.RED;
+    const skipXform = settledThisFrame && shallow && !hasScroll && hasObj && rect.frame >= 0 && b.code !== Bloom.RED;
     return { skipCss, skipXform };
   },
 
   swatch(code) {
-    if (code === BLOOM.GREEN) return "green";
-    if (code === BLOOM.RED) return "red";
-    if (code === BLOOM.BROWN) return "saddlebrown";
+    if (code === Bloom.GREEN) return "green";
+    if (code === Bloom.RED) return "red";
+    if (code === Bloom.BROWN) return "saddlebrown";
     return null;
   },
 
@@ -3313,7 +3364,7 @@ const BLOOM = Object.freeze({
 /**
  * Records state type of graded element
  */
-class mpRect {
+class Rect {
   static ST_KEYED = 1 << 0;
   static ST_CELL = 1 << 1;
   static ST_PAINTED = 1 << 2;
@@ -3327,7 +3378,7 @@ class mpRect {
   state = 0;
 
   add = -1;
-  bloom = BLOOM.make();
+  bloom = Bloom.make();
   bound = {};
   css = { matrix: 0, rotation: { x: 0, y: 0, z: 0 }, scale: 1, style: { none: true }, tween: {}, simhash: false };
   diffs = { bound: {}, simhash: false };
@@ -3344,7 +3395,7 @@ class mpRect {
   prevBound = null;
   unset = false;
 
-  uv = mpRect.makeUv();
+  uv = Rect.makeUv();
   ux = { i: 0, o: 0, u: new Set() };
   z = 0;
 
@@ -3357,7 +3408,7 @@ class mpRect {
 /**
  * Structure maps DOM:THREE state, per precept
  */
-class mpGrade {
+class Grade {
   /**
    * @param {Object} opts lambda access
    */
@@ -3392,8 +3443,8 @@ class mpGrade {
     canvas: {},
     cells: 11, // divisor
     ctx: {},
-    //inline: {}, // mpClone
-    renderer: {}, // mpClone
+    //inline: {}, // Clone
+    renderer: {}, // Clone
     instanced: {},
     size: 512, // canvas area
     swatch: { alpha: "rgba( 0, 128, 128, 0.125 )", new: new THREE.Color(), old: new THREE.Color(), x: 0.6, y: 1.0 }, // cyan guide structure
@@ -3489,7 +3540,7 @@ class mpGrade {
             rect.uv.idx = 0;
             rect.uv.idxMip = 0;
             rect.uv.slots = null;
-            rect.state &= ~(mpRect.ST_CELL | mpRect.ST_PAINTED);
+            rect.state &= ~(Rect.ST_CELL | Rect.ST_PAINTED);
             rect.frame = -1;
             rect.uv.sharedKey = "";
           }
@@ -3510,7 +3561,7 @@ class mpGrade {
 /**
  * toSVG options: default styles and filters, to shallow-copy and append
  */
-class mpClone {
+class Clone {
   // object shape is defined: access Class[static value] or newInstance[value/constructor]
   // defaults: reduce memory, preserve whitespace, evict malformed or detached nodes
   static fontEmbedCSS = " ";
@@ -3540,7 +3591,7 @@ class mpClone {
   static styleRoot = ["background", "background-color", "background-image", "background-position", "background-repeat", "background-size", "border", "border-radius", "box-shadow", "box-sizing", "content", "height", "opacity", "overflow", "width"];
   // style Stage 0-3
   // Draft CSS: full styleNode minus expensive raster/blend passes
-  static styleDraft = mpClone.styleNode.filter((p) => !["filter", "text-shadow", "mix-blend-mode"].includes(p));
+  static styleDraft = Clone.styleNode.filter((p) => !["filter", "text-shadow", "mix-blend-mode"].includes(p));
   static styleEconomy = ["background-color", "border", "border-radius", "box-sizing", "color", "display", "float", "height", "margin", "opacity", "padding", "position", "width"];
 
   // filter node subtree (like mpos.mod.precept[allow|block])
@@ -3551,16 +3602,16 @@ class mpClone {
   //
   // BUBKOO V2 RENDERER DEFAULTS (IN EXTENSION ORDER)
 
-  static blockSel = [...mpClone.block].join(",");
-  exclude = mpClone.blockSel; // CSS selector string for Bubkoo v2
-  // exclude = mpClone.block; // accepts CSS selectors for subtrees
-  filter = mpClone.filterNode;
+  static blockSel = [...Clone.block].join(",");
+  exclude = Clone.blockSel; // CSS selector string for Bubkoo v2
+  // exclude = Clone.block; // accepts CSS selectors for subtrees
+  filter = Clone.filterNode;
   //if (true) return false
   // to copy onCloneNode
 
   stylePropertiesForNode = (source) => {
     // choose computed CSS before copy (to element/pseudo)
-    return mpClone.styleNode;
+    return Clone.styleNode;
   };
   onCloneNode = (original, copy) => {
     // edit copy element (no filter/text nodes), not original
@@ -3593,8 +3644,8 @@ class mpClone {
 
     if (clone.nodeType === 1) {
       const parentName = clone.parentElement?.nodeName;
-      if (mpClone.block.has(clone.nodeName) || mpClone.block.has(parentName)) return;
-      if (mpClone.voidrep.has(clone.nodeName)) return true;
+      if (Clone.block.has(clone.nodeName) || Clone.block.has(parentName)) return;
+      if (Clone.voidrep.has(clone.nodeName)) return true;
     }
 
     const el = clone.nodeType === 3 ? clone.parentElement : clone;
@@ -3636,7 +3687,7 @@ class mpClone {
   /**
    * Configure 3-stage waterfall (Stage 0: Normal, Stage 1: Draft, Stage 2: Economy Colored Outline)
    */
-  // Inside mpClone.lod (lines 1844-1878 of source:2):
+  // Inside Clone.lod (lines 1844-1878 of source:2):
   static lod(rect, options = {}, batchLoad = 0) {
     const { fov, time, opt } = mpvar;
     const mip = Number(rect.uv?.mip) || 0.5;
@@ -3649,19 +3700,19 @@ class mpClone {
     if (time.quality <= 0.25 || fov.dpr <= 0.25) {
       stage = 2;
       options.filter = (n) => n === rect.el;
-      options.stylePropertiesForNode = () => mpClone.styleEconomy;
-      options.onClone = ({ root }) => mpClone.economyClone(root, rect);
+      options.stylePropertiesForNode = () => Clone.styleEconomy;
+      options.onClone = ({ root }) => Clone.economyClone(root, rect);
     } else if (pressure >= resistance || time.quality < 0.5) {
       stage = 1;
-      options.filter = (n) => mpClone.filterNode(n, 1, rect.el);
-      options.stylePropertiesForNode = () => mpClone.styleDraft;
+      options.filter = (n) => Clone.filterNode(n, 1, rect.el);
+      options.stylePropertiesForNode = () => Clone.styleDraft;
       options.onClone = ({ root }) => {
-        mpClone.ghostClone({ root });
+        Clone.ghostClone({ root });
         if (opt.bloom) root.style.outline = "1px dashed #ffaa00"; // Visual provenance: Draft
       };
     } else {
       stage = 0;
-      options.filter = (n) => mpClone.filterNode(n, 0, rect.el);
+      options.filter = (n) => Clone.filterNode(n, 0, rect.el);
       if (opt.bloom) {
         options.onClone = ({ root }) => {
           root.style.outline = "1px solid #00ffff"; // Visual provenance: Normal
@@ -3671,7 +3722,7 @@ class mpClone {
 
     rect.lod = stage;
     if (opt.bloom && prevLod !== stage) {
-      console.debug(`[mpClone.lod] idx=${rect.idx} stage=${prevLod}->${stage} (q=${time.quality}, dpr=${fov.dpr.toFixed(2)}, mip=${mip})`);
+      console.debug(`[Clone.lod] idx=${rect.idx} stage=${prevLod}->${stage} (q=${time.quality}, dpr=${fov.dpr.toFixed(2)}, mip=${mip})`);
     }
     return stage;
   }
@@ -3724,4 +3775,4 @@ class mpClone {
   };
 }
 
-export { mpos, mpvar, mpGrade, mpRect, mpClone };
+export { mpos, mpvar, Bloom, Rect, Grade, Clone };

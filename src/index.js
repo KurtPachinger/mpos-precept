@@ -3,7 +3,7 @@ import { mpos, mpvar } from "./mpos.js";
 if (import.meta.env.DEV) {
   window.mpos = mpos;
   window.mpvar = mpvar;
-  import("./mpos_ext.js");
+  import("./mpos_test.js");
 }
 
 //

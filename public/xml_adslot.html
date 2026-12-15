@@ -10,6 +10,19 @@
     height: 100%;
   }
 
+  @keyframes mp-antigravity {
+    0%,
+    100% {
+      transform: translate3d(0px, 0px, 0px) rotate(0deg);
+    }
+    33% {
+      transform: translate3d(8px, -6px, 24px) rotate(1.5deg);
+    }
+    66% {
+      transform: translate3d(-7px, 5px, 38px) rotate(-1.5deg);
+    }
+  }
+
   main {
     --c1: rgba(255, 48, 32, 1);
     --c2: rgba(64, 48, 64, 0.25);
@@ -26,6 +39,19 @@
     footer {
       overflow: hidden;
       overflow-y: auto;
+    }
+
+    h2.mp-loader {
+      animation: mp-antigravity 5.5s ease-in-out infinite;
+    }
+    section:nth-of-type(1) h2.mp-loader {
+      animation-delay: -1.4s;
+    }
+    section:nth-of-type(2) h2.mp-loader {
+      animation-delay: -2.9s;
+    }
+    section:nth-of-type(3) h2.mp-loader {
+      animation-delay: -4.2s;
     }
 
     header,
@@ -50,21 +76,17 @@
             display: block;
             color: #fff;
             &:hover {
-              background-color: var(--c2);
+              background-color: rgba(64, 48, 64, 0.25);
             }
             text-decoration: none;
             small {
               color: #000;
             }
           }
-          &:nth-of-type(1) {
-            background-color: var(--c1);
-          }
-          &:nth-of-type(2) {
-            background-color: var(--c1);
-          }
+          &:nth-of-type(1),
+          &:nth-of-type(2),
           &:nth-of-type(3) {
-            background-color: var(--c1);
+            background-color: rgba(255, 48, 32, 1);
           }
         }
       }
@@ -79,21 +101,16 @@
             color: #000;
           }
         }
-        &:nth-of-type(1) h2 {
-          color: var(--c1);
-        }
-        &:nth-of-type(2) h2 {
-          color: var(--c1);
-        }
+        &:nth-of-type(1) h2,
+        &:nth-of-type(2) h2,
         &:nth-of-type(3) h2 {
-          color: var(--c1);
+          color: rgba(255, 48, 32, 1);
         }
       }
     }
     aside {
       width: 12rem;
       float: left;
-      /* unset global stylesheet */
       position: relative;
       left: initial;
     }
@@ -105,7 +122,7 @@
     }
     aside section,
     footer section {
-      background: var(--c2);
+      background: rgba(64, 48, 64, 0.25);
 
       .widget {
         font-size: 2em;
@@ -131,7 +148,7 @@
 </style>
 <canvas id="adspace" class="mp-block"></canvas>
 <header>
-  <h2><big>&boxbox;</big>MP-PROXY</h2>
+  <h2 class="mp-loader"><big>&boxbox;</big>MP-PROXY</h2>
   <nav>
     <ul>
       <li>
@@ -149,7 +166,7 @@
 
 <article>
   <section id="MP01">
-    <h2><small>MP01</small>init</h2>
+    <h2 class="mp-loader"><small>MP01</small>init</h2>
     <p>Media post to ad slots. Mode configures [1] Orthographic camera and [2] unranged zIndex. Render callback targets different slots.</p>
   </section>
   <section id="MP02">
@@ -157,7 +174,7 @@
     <p>Events may include: non-invasive fullscreen, dynamic content replacement, novel depth effects, sensor use, assistive mascots...</p>
   </section>
   <section id="MP03">
-    <h2><small>MP03</small>data</h2>
+    <h2 class="mp-loader"><small>MP03</small>data</h2>
     <p>Unique session demographics may require device permission or access to personal profile for data of interest.</p>
   </section>
 </article>
@@ -177,123 +194,49 @@
 <template>
   <script>
     //_THREE_
-    // Options: re-init with ortho camera & unranged zIndex
-    // ... maybe proxy scene fit canvas to element?
-    // ... cleanup for other templates: camera/controls, opts, BoxGeometry/s,
+    const { fov, controls } = mpvar;
+    const prevCamera = mpvar.camera;
+    const prevEnabled = controls.enabled;
 
-    const { opt, fov, controls, camera, batch, cache, scene, renderer } = mpvar;
-
-    opt.selector = "main";
-    opt.depth = 4;
-    opt.delay = 125;
-
-    let z = 1024 / 8;
-    if (camera.isPerspectiveCamera) {
-      // Layout Demo expects Orthographic Camera, but it's ok for toggle
-      z = 1024;
-    }
-
-    //controls.enableZoom = controls.enableRotate = false
+    const ortho = new THREE.OrthographicCamera(fov.width / -2, fov.width / 2, fov.height / 2, fov.height / -2, 0.1, 2000);
+    ortho.layers.enableAll();
+    mpvar.camera = controls.object = ortho;
     controls.enabled = false;
 
-    // center scene
-    let { width, height } = fov;
-    camera.position.set(width / 2, -height / 2, z);
-    camera.lookAt(width / 2, -height / 2, 0);
-    controls.target.set(width / 2, -height / 2, 0);
+    const icon = new THREE.Mesh(new THREE.TetrahedronGeometry(190, 0), new THREE.MeshStandardMaterial({ color: 0x00ff00, roughness: 0.4, transparent: true, opacity: 0.72 }));
+    const light = new THREE.DirectionalLight(0xffffff, 2.2);
+    foreign.add(icon, new THREE.AmbientLight(0xffffff, 1.4), light);
 
-    // branding
-    let icon_target = document.querySelector("h2.mp-loader");
-    icon_target.style = ""; // reloading page reset
-    let iconTime;
-    let icon = scene.getObjectByName("icon");
-    if (!icon) {
-      // add geometry
-      const geometry = new THREE.TetrahedronGeometry(200, 0);
-      const material = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
-      icon = new THREE.Mesh(geometry, material);
-      icon.position.set(width / 2, -height / 2, 0);
-      icon.name = "icon";
-      icon.castShadow = icon.receiveShadow = true;
+    let lastW = 0,
+      lastH = 0;
 
-      // add lighting
-      renderer.shadowMap.enabled = true;
-      const light = new THREE.DirectionalLight(0xffffff, 3, 16, 2);
-      light.position.set(0, 0, 16);
-      light.name = "luma";
-      light.castShadow = true;
+    return {
+      opts: { selector: "main", depth: 8, delay: 125 },
+      onBeforeRender() {
+        if (fov.width !== lastW || fov.height !== lastH) {
+          lastW = fov.width;
+          lastH = fov.height;
+          const cx = lastW * 0.5,
+            cy = -lastH * 0.5;
+          ortho.position.set(cx, cy, 500);
+          controls.target.set(cx, cy, 0);
+          ortho.lookAt(controls.target);
 
-      scene.add(icon, light);
-    }
-
-    //
-    // Animation Frameloop Callback
-
-    const obr = cache.get("onBeforeRender");
-    obr.cta = function () {
-      // todo: some user engagement
-      //let instaFam;
-
-      if (batch === mpvar.batch) {
-        if (!iconTime) {
-          iconTime = performance.now();
-
-          // scene init?
-          //instaFam = scene.getObjectByProperty('isInstancedMesh', true)
-          //instaFam.receiveShadow = true
-          //console.log('IF', instaFam)
-
-          // icon
-
-          const om = mpos.fnVar("omni", icon_target.dataset.idx, {});
-          const rect = om.rects[icon_target.dataset.idx];
-
-          mpos.fnVar("load", "obj", { node: rect }).then((key) => {
-            icon_target.style.border = ".125em dashed red";
-            icon_target.style.opacity = "opacity";
-            icon_target.style.color = "rgba(0,0,0,0.125)";
-            icon_target.style.zIndex = 999;
-            icon_target.style.transform = "scale(2)";
-            icon_target = key;
-
-            //
-            key.children.forEach((cluster) => {
-              console.log("cv.kmeans needs shadow?", cluster);
-              cluster.castShadow = cluster.receiveShadow = true;
-            });
-          });
+          const r = (mpvar.grade?.el || document.querySelector("main")).getBoundingClientRect();
+          icon.position.set(r.left + window.scrollX + r.width * 0.5, -(r.top + window.scrollY + r.height * 0.5), 95);
+          light.position.set(icon.position.x - 250, icon.position.y + 250, 500);
         }
 
-        //
-        // Host node attached: could be GUID, unique container, or live selector, etc...
-        let iconTimeNew = performance.now();
-        let delta = (iconTime - iconTimeNew) / (500 * 15);
-        iconTime = iconTimeNew;
-
-        icon.rotation.x += delta;
-        icon.rotation.y += delta;
-        icon.rotation.z += delta;
-
-        if (icon_target.isObject3D) icon_target.position.x += 0.02;
-
-        // icon is not auto-updated by mpos queue (not DOM object.data)
-        icon.position.x = fov.width / 2;
-      } else {
-        //
-        // Host node detached
-
-        // delete key (from global)
-        obr.cta = null;
-
-        //unload or reset shared process
-        controls.enabled = true;
-        renderer.shadowMap.enabled = false;
-        //instaFam.receiveShadow = false
-        scene.remove(luma);
-        scene.remove(icon);
-
-        // ...set PerspectiveCamera, config opts, etc.
-      }
+        const t = performance.now() * 0.001;
+        icon.rotation.set(t * 0.22, t * 0.3, t * 0.14);
+        icon.scale.setScalar(1 + Math.sin(t * 4.5) * 0.14);
+        foreign.updateMatrixWorld(true);
+      },
+      unload() {
+        controls.enabled = prevEnabled;
+        mpvar.camera = controls.object = prevCamera;
+        controls.update();
+      },
     };
   </script>
 </template>

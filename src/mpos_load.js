@@ -3,7 +3,7 @@
  * @author KuThPa
  */
 
-import { mpvar, mpClone } from "./mpos.js";
+import { mpos, mpvar } from "./mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 
@@ -15,7 +15,7 @@ import { SVGLoader } from "./vendor/three/examples/jsm/loaders/SVGLoader.js";
 import TinySDF from "./vendor/tiny-sdf.js";
 
 // Global, immutable file type signatures to avoid array reconstruction overhead inside frames
-const MIMES = {
+const MIMES = Object.freeze({
   VIDEO: ["MP4", "MOV", "OGV", "WEBM"],
   GIF: ["GIF"],
   SDF: ["TXT"],
@@ -23,7 +23,7 @@ const MIMES = {
   GLTF: ["GLB", "GLTF"],
   SVG: ["SVG"],
   JSON: ["JSON"],
-};
+});
 const MIME_PATTERN = new RegExp(`\\.(${Object.values(MIMES).flat().join("|")})(?=\\?|$)`, "i");
 
 //let _SDF = null;
@@ -32,7 +32,7 @@ let _OPENCV = await window.cv();
 /**
  * Match mime to Loader, hook, and fit resource
  */
-const mpLoad = async function (rect, dummy) {
+const doLoad = async function (rect, dummy) {
   const { cache, grade, geo, mat, mat_shape, mat_line, tool, opt } = mpvar;
 
   let source = rect.el;
@@ -204,7 +204,9 @@ const mpLoad = async function (rect, dummy) {
       if (MIMES.GLTF.includes(mime)) {
         const { DRACOLoader } = await import("/src/vendor/three/examples/jsm/loaders/DRACOLoader.js");
         const dracoLoader = new DRACOLoader();
-        dracoLoader.setDecoderPath("https://gstatic.com");
+        let gDraco = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
+        gDraco = `${import.meta.env.BASE_URL}${"/vendor/draco/"}`;
+        dracoLoader.setDecoderPath(gDraco);
         loader.setDRACOLoader(dracoLoader);
       }
 
@@ -944,4 +946,4 @@ class SDFLoader extends THREE.Mesh {
 }
 
 // ..., opencv, SDFLoader
-export { mpLoad };
+export { doLoad };

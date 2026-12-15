@@ -55,5 +55,5 @@ Render slice routines interleave differs to smooth job distribution (using sync 
 | `subsub`       | (Batch) idle                          | !!burst                 |
 | `pingpong`     | (Round robin) gate or slice is stable | !!50% load balance      |
 | `!flush[fuse]` | scheduled reconciliation              | prune effects           |
-| `step.quality` | multifactor normalized                | performance             |
+| `quality`      | multifactor normalized                | performance             |
 |                |                                       | @balance stale negation |

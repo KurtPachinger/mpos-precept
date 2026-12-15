@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { mpos, mpvar, mpRect } from "./mpos.js";
+import { mpos, mpvar, Rect } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
 const mkStats = () => {
@@ -80,15 +80,15 @@ function sample(elap, k) {
     bl = new Array(4).fill(0);
   for (const r of g.rects.values()) {
     if (!r) continue;
-    if (r.state & mpRect.ST_REVOKED) {
+    if (r.state & Rect.ST_REVOKED) {
       rev++;
       continue;
     }
-    if (r.state & mpRect.ST_KEYED) key++;
+    if (r.state & Rect.ST_KEYED) key++;
     if (r.major === "atlas") {
-      if (r.state & mpRect.ST_CELL) alloc++;
-      if (r.state & mpRect.ST_PAINTED) paint++;
-      if (r.state & mpRect.ST_DIRTY) dirty++;
+      if (r.state & Rect.ST_CELL) alloc++;
+      if (r.state & Rect.ST_PAINTED) paint++;
+      if (r.state & Rect.ST_DIRTY) dirty++;
       if (r.inPolar >= g.inPolar) trim++;
       else if (r.inPolar + 0.5 >= g.inPolar) bleed++;
       if (r.lod >= 0 && r.lod <= 2) lod[r.lod]++;
@@ -137,7 +137,7 @@ const PRESETS = {
   "Test D: #lag Flood (8s)": { delay: 16.666, bloom: false, reload: false, lag: true, durationMs: 8000 },
 };
 
-const mpProbe = {
+const doTest = {
   active: false,
   guiFolder: null,
   reports: [],
@@ -147,11 +147,11 @@ const mpProbe = {
     durationMs: 4000,
     chaos: false,
     blurProof: true,
-    run: () => mpProbe.battery({ durationMs: mpProbe.ui.durationMs, ...PRESETS[mpProbe.ui.preset], chaos: mpProbe.ui.chaos }),
-    copy: () => mpProbe.copy(),
+    run: () => doTest.battery({ durationMs: doTest.ui.durationMs, ...PRESETS[doTest.ui.preset], chaos: doTest.ui.chaos }),
+    copy: () => doTest.copy(),
     clear: () => {
-      mpProbe.reports.length = 0;
-      console.log("[mpProbe] Cleared saved runs.");
+      doTest.reports.length = 0;
+      console.log("[doTest] Cleared saved runs.");
     },
   },
   get stats() {
@@ -203,21 +203,22 @@ const mpProbe = {
   attachGui() {
     if (!mpvar.gui) return setTimeout(() => this.attachGui(), 250);
     if (this.guiFolder) this.guiFolder.destroy();
-    const f = mpvar.gui.addFolder("Probe Battery");
+    const f = mpvar.gui.addFolder("Tests");
     f.add(this.ui, "preset", Object.keys(PRESETS))
-      .name("Regimen")
+      .name("preset")
       .onChange((k) => {
         if (PRESETS[k]?.durationMs) this.ui.durationMs = PRESETS[k].durationMs;
       });
-    f.add(this.ui, "durationMs", 1000, 15000, 1000).name("Duration (ms)").listen();
-    f.add(this.ui, "chaos").name("Synthetic Scroll/Click");
+    f.add(this.ui, "durationMs", 1000, 15000, 1000).name("duration (ms)").listen();
+    f.add(this.ui, "chaos").name("synthetic UX");
     f.add(this.ui, "blurProof")
-      .name("Blur-Proof Focus")
+      .name("fix standby")
       .onChange((v) => this.setBlurProof(v));
-    f.add(this.ui, "run").name("▶ Run Battery");
-    f.add(this.ui, "copy").name("Copy All Runs (JSON)");
-    f.add(this.ui, "clear").name("Clear Runs");
+    f.add(this.ui, "run").name("run");
+    f.add(this.ui, "copy").name("copy (JSON)");
+    f.add(this.ui, "clear").name("clear");
     this.guiFolder = f;
+    f.close();
   },
   reset(reload = false) {
     st = mkStats();
@@ -234,7 +235,7 @@ const mpProbe = {
     this.reset(Boolean(opts.reload));
     if (opts.lag) document.querySelector("#lag")?.click();
     if (opts.chaos) this.startChaos();
-    console.log(`[mpProbe] ${ms}ms`, { delay: mpvar.opt.delay, bloom: mpvar.opt.bloom, lag: Boolean(opts.lag), chaos: Boolean(opts.chaos) });
+    console.log(`[doTest] ${ms}ms`, { delay: mpvar.opt.delay, bloom: mpvar.opt.bloom, lag: Boolean(opts.lag), chaos: Boolean(opts.chaos) });
     return new Promise((r) =>
       setTimeout(() => {
         this.stopChaos();
@@ -253,12 +254,12 @@ const mpProbe = {
     console.log("Atlas/GPU:", atlas);
     console.log("Clock/BLOOM:", clock);
     this.reports.push({ preset: this.ui.preset, durationMs, stages, atlas, clock });
-    console.log(`[mpProbe] Saved run #${this.reports.length}.`);
+    console.log(`[doTest] Saved run #${this.reports.length}.`);
   },
   copy() {
     if (!this.reports.length) this.report();
     navigator.clipboard?.writeText(JSON.stringify(this.reports));
-    console.log(`[mpProbe] Copied ${this.reports.length} run(s) to clipboard.`);
+    console.log(`[doTest] Copied ${this.reports.length} run(s) to clipboard.`);
   },
   restore() {
     this.stopChaos();
@@ -270,6 +271,6 @@ const mpProbe = {
     this.active = false;
   },
 };
-window.mpProbe = mpProbe;
-mpProbe.attach();
-export { mpProbe };
+window.doTest = doTest;
+doTest.attach();
+export { doTest };

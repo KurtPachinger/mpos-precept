@@ -12,27 +12,19 @@
     mm = mpos.fnVar("march", "#thread", {});
     mpos.fnVar("chain", "#thread", { count: mm.root, symbol: mm.slot });
 
-    //
-    // Dynamic load (pre add)...
-
+    // Dynamic load (pre add)
     const dynamic = document.querySelector("#dynamic");
     let element, Object3D;
-    if (dynamic.querySelectorAll(".uid").length < 3) {
-      // 2. deep dynamic, object
+    if (dynamic && dynamic.querySelectorAll(".uid").length < 3) {
       Object3D = document.createElement("object");
       Object3D.classList.add("mp-loader", "blink");
       Object3D.data = "media/lightmap.json";
-      Object3D.style = "display: block; width: 2em; height: 2em;";
+      Object3D.style = "display: block; width: 2em; height: 2em; transform: rotateZ(180deg);";
 
-      // set property (will apply to Object3D, once loaded)
-      Object3D.style.transform = "rotateZ(180deg)";
-      // #comment parsing (no [data-idx], grade.rect...)
-
-      // 1. flat dynamic, element
-      const uid = "uid" + new Date().getTime();
+      const uid = "uid" + Date.now();
       element = document.createElement("article");
       element.classList.add("uid", uid);
-      element.innerHTML = "<h2>_USE_AFTER_THREE_</h2><div>" + uid + "</div><div>" + dynamic.querySelectorAll(".uid").length + "</div>";
+      element.innerHTML = `<h2>_USE_AFTER_THREE_</h2><div>${uid}</div><div>${dynamic.querySelectorAll(".uid").length}</div>`;
 
       dynamic.prepend(element);
 
@@ -40,24 +32,23 @@
       mpos.fnVar("chain", "." + uid, { count: mm.root + 2, symbol: Object3D });
     }
 
-    //
-    // Dynamic load (post add)...?
-
-    // poll key: grade
+    // Dynamic load (post add)
     mpos.fnVar("load", "grade", { node: mpvar }).then(async (g) => {
-      // add dynamic (to [data-idx], grade.rect...)
+      if (signal.aborted || !g) return;
       if (element) await mpos.mod.add(element, { grade: g });
-      //mpos.mod.add(Object3D, { grade: g });
 
-      // find rect by [data-idx] from grade
-      const idxJSON = Object3D.getAttribute("data-idx");
-      const rect = mpos.fnVar("omni", idxJSON, {}).rects[idxJSON];
-
-      // poll key: JSONLoader
-      mpos.fnVar("load", "obj", { node: rect }).then((key2) => {
-        //console.log("load:", key2);
-      });
+      const idxJSON = Object3D?.getAttribute("data-idx");
+      const rect = idxJSON && mpos.fnVar("omni", idxJSON, {}).rects[idxJSON];
+      if (rect) {
+        mpos.fnVar("load", "obj", { node: rect }).then((key2) => {
+          if (signal.aborted) return;
+        });
+      }
     });
+
+    return {
+      opts: { selector: "main", depth: 8, inPolar: 4, arc: 0.0, delay: 500 },
+    };
   </script>
 </template>
 
@@ -427,74 +418,89 @@
     //_THREE_
     // Particle Lifecycle
     const loop = document.querySelector("#loop");
+    if (!loop) return;
+
     let grade;
     let lag = loop.querySelector("#lag");
     if (!lag) {
       lag = document.createElement("div");
       lag.id = "lag";
       lag.classList.add("mp-allow");
-      loop.appendChild(lag);
       lag.innerHTML = "<span id='step'>&target;</span>";
+      loop.appendChild(lag);
 
-      // prep scope to prepend
       mpos.fnVar("load", "grade", { node: mpvar }).then((g) => {
+        if (signal.aborted || !g) return;
         grade = g;
-        mpos.mod.add(lag, { grade: grade });
+        mpos.mod.add(lag, { grade });
       });
     }
 
-    const timers = [];
+    const timers = new Set();
     const chains = 6;
     let steps = 4;
 
+    function clearTimers() {
+      timers.forEach((id) => {
+        clearInterval(id);
+        clearTimeout(id);
+      });
+      timers.clear();
+    }
+    signal.addEventListener("abort", clearTimers, { once: true });
+
     function go() {
-      timers.push(
-        setInterval(() => {
-          if (--steps < 0) {
-            for (let j = 0; j < timers.length; j++) {
-              clearInterval(timers[j]);
-            }
-            lag.querySelector("#step").innerText = "⌖";
-            steps = 8;
-            return;
-          }
-          lag.querySelector("#step").innerText = steps;
+      if (signal.aborted) return;
+      clearTimers();
+      steps = 4;
 
-          // create backpressure
-          const mm = mpos.fnVar("march", "#loop", {}).slot;
-          for (let i = 0; i < chains; i++) {
-            const chain = mpos.fnVar("chain", "#lag", {
-              count: mpvar.opt.depth - mm - 1,
-              symbol: [steps, i].join("_"),
-            });
+      const intervalId = setInterval(() => {
+        if (signal.aborted) return clearTimers();
+        if (--steps < 0) {
+          clearTimers();
+          const stepEl = lag.querySelector("#step");
+          if (stepEl) stepEl.innerText = "⌖";
+          return;
+        }
+        const stepEl = lag.querySelector("#step");
+        if (stepEl) stepEl.innerText = steps;
 
-            // style radial
-            const degree = (i / chains) * 360 + "deg";
-            chain.style = "rotate:" + degree + ";";
+        // Create backpressure radial chains
+        const mm = mpos.fnVar("march", "#loop", {}).slot;
+        for (let i = 0; i < chains; i++) {
+          const chain = mpos.fnVar("chain", "#lag", {
+            count: mpvar.opt.depth - mm - 1,
+            symbol: [steps, i].join("_"),
+          });
+          if (!chain) continue;
 
-            mpos.mod.add(chain, { grade: grade }).then((g) => {
-              // remove sequence
-              setTimeout(
-                () => {
-                  // race / stale closure: role of step.rate to check keys!
-                  // get element by tag (mp), and idx by attr [data-idx],
-                  // but either may be inaccessible (DOM element or rect idx)
-                  let els = chain.querySelectorAll("[data-idx], mp");
-                  els = Array.from(els);
-                  els.push(chain);
-                  els.forEach((el) => {
-                    el.remove();
-                    el = undefined;
-                  });
-                },
-                (4000 - 1000) * (1 - i / chains) + 250,
-              );
-            });
-          }
-        }, 4000),
-      );
+          chain.style.rotate = (i / chains) * 360 + "deg";
+
+          mpos.mod.add(chain, { grade }).then(() => {
+            if (signal.aborted) return;
+            const timeoutId = setTimeout(
+              () => {
+                timers.delete(timeoutId);
+                if (signal.aborted) return;
+                chain.querySelectorAll("[data-idx], mp").forEach((el) => el.remove());
+                chain.remove();
+              },
+              (4000 - 1000) * (1 - i / chains) + 250,
+            );
+            timers.add(timeoutId);
+          });
+        }
+      }, 4000);
+
+      timers.add(intervalId);
     }
 
-    lag.addEventListener("click", go);
+    lag.addEventListener("click", go, { signal });
+
+    return {
+      unload() {
+        clearTimers();
+      },
+    };
   </script>
 </template>

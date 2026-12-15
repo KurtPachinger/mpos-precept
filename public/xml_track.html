@@ -37,9 +37,9 @@
       line-height: 1;
       width: 1em;
       height: 1em;
-      background-size: contain; /* buggy: 100% or 10vh or 100% or img.src... various visibility quirks especially with non-colors i.e. black, gray??? */
+      background-size: contain;
       background-color: rgba(240, 255, 240, 0.0605);
-      color: rgba(32, 32, 32, 0.75); /* alphaHash gets flippy here */
+      color: rgba(32, 32, 32, 0.75);
     }
 
     #icon {
@@ -54,19 +54,12 @@
     }
 
     mp {
-      /* NOTE:
-    this REALLY helps OpenCV draw paths (mp-loader)
-    which needs some box area tolerance
-    as opposed to a background, (consistent foreground)
-    */
-      /*border: inset .25em transparent;*/
       text-align: center;
     }
 
     .floor mp {
       animation-name: none;
       transform: translateX(-0.5em);
-      /*unset */
       margin: unset;
       box-shadow: unset;
       border-radius: 0;
@@ -99,7 +92,6 @@
       z-index: 0;
       height: 1em;
       background: #404040;
-      /* width: 4em; */
       text-align: center;
       color: yellow;
       border-bottom: 0.5rem dashed yellow;
@@ -124,8 +116,6 @@
       color: rgba(255, 0, 0, 0.5);
     }
 
-    /* animations */
-
     :nth-of-type(1n) {
       animation-delay: 0s;
     }
@@ -140,11 +130,6 @@
     }
     :nth-of-type(5n) {
       animation-delay: 2s;
-    }
-
-    .p1 {
-    }
-    .p2 {
     }
   }
 
@@ -175,7 +160,6 @@
   }
   @keyframes spritesheet {
     to {
-      /* trigger play state (does Chrome optimize?) */
       transform: translate(0, 0.01em);
     }
   }
@@ -251,25 +235,61 @@
 <template>
   <script>
     //_THREE_
-    // Options: reset view and curve gameboard
     const { opt, fov, camera, controls } = mpvar;
-    opt.selector = "main";
-    opt.inPolar = 3;
-    opt.arc = 0.75;
-    opt.delay = 125;
+    const prevCam = camera.position.clone();
+    const prevTarget = controls.target.clone();
+    const prevArc = opt.arc;
+    const prevPolar = opt.inPolar;
 
-    // position camera
-    const fovX = fov.width / 2;
-    const player1 = document.querySelector(".p1");
-    const pos1 = player1.getBoundingClientRect(); // player1
+    const fovX = fov.width * 0.5;
+    const p1Y = document.querySelector(".p1")?.getBoundingClientRect().y ?? fov.height * 0.6;
+    const iconY = document.querySelector("#icon")?.getBoundingClientRect().y ?? fov.height * 0.35;
 
-    const icon = document.querySelector("#icon");
-    const pos2 = icon.getBoundingClientRect(); // skateboard
-
-    camera.position.set(fovX, -pos1.y - 600, 300);
-    controls.target.set(fovX, -pos2.y, 0);
+    camera.position.set(fovX, -p1Y - 600, 300);
+    controls.target.set(fovX, -iconY, 0);
     controls.update();
 
-    // ... reset arc onBeforeUnload?
+    const frog = [...document.querySelectorAll(".world div, .world mp")].find((el) => el.textContent.trim() === "🐸");
+    frog?.classList.remove("pp");
+
+    let fx = 0,
+      fy = 0;
+    const keys = {
+      ArrowLeft: { x: -28, y: 0 },
+      a: { x: -28, y: 0 },
+      ArrowRight: { x: 28, y: 0 },
+      d: { x: 28, y: 0 },
+      ArrowUp: { x: 0, y: -28 },
+      w: { x: 0, y: -28 },
+      ArrowDown: { x: 0, y: 28 },
+      s: { x: 0, y: 28 },
+    };
+
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        const move = keys[e.key] || keys[e.key.toLowerCase()];
+        if (!frog || !move) return;
+        e.preventDefault();
+        frog.style.transform = `translate(${(fx += move.x)}px, ${(fy += move.y)}px)`;
+        if (frog.dataset.idx && mpvar.grade) {
+          mpvar.grade.major.queue.add(frog.dataset.idx);
+          mpos.step.sync(mpvar.grade, frog.dataset.idx);
+        }
+      },
+      { signal },
+    );
+
+    return {
+      opts: { selector: "main", inPolar: 3, arc: 0.75, delay: 125 },
+      unload() {
+        opt.arc = prevArc;
+        opt.inPolar = prevPolar;
+        if (mpvar.uCurve) mpvar.uCurve.value = prevArc;
+        camera.position.copy(prevCam);
+        controls.target.copy(prevTarget);
+        controls.update();
+      },
+    };
   </script>
 </template>
