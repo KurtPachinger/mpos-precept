@@ -580,13 +580,13 @@ model-viewer {
 }
 
 /* test: reflow, update */
-* {
-  transition: background-color 125ms ease-out;
-}
 [data-bloom] {
-  transition: none;
-  background-color: rgba(255, 192, 0, 0.5);
-  /*animation: active 0.033s linear 2 alternate;*/
+    outline: 1px solid transparent;
+    transition: outline-color 220ms ease-out;
+}
+[data-bloom="true"] {
+    outline-color: rgba(0, 255, 255, 0.85);
+    transition: none; /* instant attack on active frame, smooth 220ms decay on idle */
 }
 
 .mp-unstyle {

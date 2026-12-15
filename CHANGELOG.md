@@ -70,7 +70,10 @@ description: "Update summaries and backlog"
 - 2026-12-10
   - GH: BAD BLOOM
 - 2026-12-11
-  - GH:
+  - GitHub Actions
+- 2026-12-13
+  - GH: FPS+BLOOM?
+- ## 2026-12-12
 
 ## TODO
 
@@ -105,7 +108,43 @@ description: "Update summaries and backlog"
 - [x] remove requestIdleCallback if useless
 - [x] loader make add++ happen in set.fit or set.add
 - [-] offscreen canvas for external urls (parse url innerHTML, fix css)
-- [] mapbox TinySDF: does not draw SVG at all, or emoji on initial pass
+- [x] mapbox TinySDF: does not draw SVG at all, or emoji on initial pass
 - [] loader cache
 - [] z-index sorting formula
 - [] BLOOM see \_BLOOM.md
+
+## ViewModel (MPOS)
+
+### Overview
+
+- **Source Files**: [mpos.js, mpos_load.js, BLOOM.md]
+- **Primary Modules**: BLOOM, toSvg v2
+- **Runtime Pivots**: time(gate>pingpong>flush.fuse), rect(inPolar>ux>quality), filter(step.rate>set.css>set.box>step.transforms)
+- **Waterfall Shapes**: {opt-out}, ||=, bitmask, (a&&b)||(!c>=d)
+- **Holistic Program**: Audit and refactor in chunks (test 20x100 > implement)! Maintain internal performance metrics reference table. Accrue results of discrete feature relationships via: Unit Test (flame graph, stack trace, end-to-end) and Fuzz Test (time/value, tolerance/breakpoints, lossy/provenance). Refer to diagnostic test logs to expedite and quantify improvements. Backport effective strategies to integrate parallel tasks (streamline route, primitive utility).
+- **Pitfalls**:
+  - NO redundant mixin assignments (DRY): Compose standard taxonomy to delegate purpose.
+  - NO bottom-heavy architecture (interlace): Protocols avoid exposing Object flags to outlive gates.
+  - NO antipatterns (monotonic push_back): Propagate purer generics from wave-sweep supersets.
+
+### Change Log
+
+- **Recent**: decouple atlas toSvg from render loop; rAF time(s); asset queue load/update; key (always set, end/revoke);
+- **To-Do**:
+  - Queue of rect.major[atlas] Textures:
+    - On pageload most textures (besides native or tween) are very delayed (if at all, after 30s - 1m+).
+    - Update queue is very anemic/deffered (to the point of uselessness). Perhaps there are too many (parallel or conflicting) refs/flags which could be refactored to prioritize a more consistent and utilitarian value.
+      - Is queue order from Set() always prioritized by data-idx ascending, and/or FIFO?
+      - Is maxBatch===16 a practical baseline, since typically 8-16 MUST run per-frame?
+      - I have run the whole 128x128 atlas of 80 cells in 1 batch sometimes, and it's significantly faster than 100 batches of 16. The textures SHOULD DRAW on frame by rate+bprop qualification, and NEVER WAIT for 2 minutes (due to batch limits or subsub or quality). The performance QUALITY should be reduced (filter stage, pingpong/interlace) -- to modulate a target tolerance.
+      - I think the immediate problem is a unit mismatch from mpvar.time or atlas batch (remaining from the migration to decouple atlas rAF) surfaced in the modulation of performance. Some hard tolerance such as latency above 30fps is preventing reasonable ViewModel updates (of consistent, graceful degradation). Baseline field experiments prove full updates sustained in 30-50fps, with bursts to 120+ or more on static Elements. BUT if the upper limit is missing or malformed, unbounded texture updates will choke ANY update!
+    - Texture updates may be indeterminate (stretch on scaled geometry, siblings do not update synchronously). It seems rare but always isolated to the same Element.
+    - Otherwise geometry/bgColor updates are immediate with no latency.
+    - Audit and revisit flags/refs:
+      - flags: basePaint, painted, maxBatch, backlog, pending, settled, cleanup, busy, busySince, performance.now()
+      - refs: are fragmented, if entirely necessary. Many functional roles overlap, or would better serve as a state (bitmask 0|1|2|4) or extension of an object.
+      - audit/revisit: in retrospect it took 10+ code patches to migrate atlas to rAF and decouple render queue (propagate/persist, lossy provenance). But it is UNREASONABLE NOW to redefine drawRect alone from 9x competing declarations! Additionally, there are 10x unique performance.now() calls since the migration (from closed frameloop+gate to rAF+mpvar.time). Audit the i/o signature to minimize the footprint while ensuring the state integrity. There is too much parallel impromptu parameter litter from time latch/commit as a result of queuing into an indeterminate rAF and throttling by quality or active queue length.
+  - Review conditions:
+    - step.sync --
+    - step.atlas --
+  - BLOOM: v1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program?
