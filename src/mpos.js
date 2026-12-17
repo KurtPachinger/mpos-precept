@@ -8,7 +8,7 @@ import { doLoad } from "./mpos_load.js";
 import { toRange, toMay, toBundle } from "./mpos_part.js";
 
 import * as THREE from "three/webgpu";
-import { attribute, uv, texture, uniform, instanceColor, mix, vec4, add, mul, div, positionWorld, modelWorldMatrix, clamp, float } from "three/tsl";
+import { attribute, uv, texture, uniform, instanceColor, mix, vec4, add, mul, div, positionWorld, modelWorldMatrix, clamp, float, fwidth, min, floor, abs } from "three/tsl";
 
 import { MapControls } from "./vendor/three/examples/jsm/controls/MapControls.js";
 import { CSS3DRenderer, CSS3DObject } from "./vendor/three/examples/jsm/renderers/CSS3DRenderer.js";
@@ -140,24 +140,43 @@ const mpvar = {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   }),
-  mat_line: new THREE.MeshBasicMaterial({ color: "cyan", wireframe: true }),
+  mat_line: (() => {
+    const m = new THREE.MeshBasicNodeMaterial();
+    const u = uv();
+    const fw = mul(fwidth(u), 3.0);
+    const isEdge = min(u.x, float(1.0).sub(u.x))
+      .lessThan(fw.x)
+      .or(min(u.y, float(1.0).sub(u.y)).lessThan(fw.y));
+    const isCross = abs(u.x.sub(0.5))
+      .lessThan(mul(fw.x, 0.125))
+      .or(abs(u.y.sub(0.5)).lessThan(mul(fw.y, 0.125)));
+    const alpha = mix(mix(float(0.0), float(0.15), isCross), float(0.75), isEdge);
+    m.fragmentNode = vec4(instanceColor, alpha);
+    m.transparent = true;
+    m.depthWrite = false;
+    return m;
+  })(),
+
   mat_shader: (() => {
     const atlasMap = texture(new THREE.Texture());
     const atlasSize = uniform(1.0);
+    const texSize = uniform(512.0);
     const flashMix = uniform(0);
     const uvOffsetAttr = attribute("uvOffset", "vec3");
 
-    const scaledUv = div(mul(uv(), uvOffsetAttr.z), atlasSize);
+    const cellPx = floor(mul(uvOffsetAttr.z, div(texSize, atlasSize)));
+    const scaledUv = div(mul(uv(), cellPx), texSize);
     const vUv = add(uvOffsetAttr.xy, scaledUv);
 
     const mat = new THREE.MeshBasicNodeMaterial();
-    //mat.transparent = true;
+    mat.transparent = true;
     // fragmentNode outputs exact texture sample when flashMix=0, or blends instanceColor when opt.bloom is active
     const sampled = atlasMap.sample(vUv);
     mat.fragmentNode = mix(sampled, vec4(instanceColor, sampled.a), mul(flashMix, 0.5));
     mat.userData.mapNode = atlasMap;
     mat.userData.atlasSizeNode = atlasSize;
     mat.userData.flashNode = flashMix;
+    mat.userData.texSizeNode = texSize;
     return mat;
   })(),
   tool: {
@@ -802,7 +821,7 @@ const mpos = {
       mpvar.camera.position.z = fov.basis * 0.78;
       mpvar.renderer.setSize(fov.width, fov.height);
       host.appendChild(domElement);
-      mpvar.renderer.setClearColor(0x00ff00, 0);
+      //mpvar.renderer.setClearColor(0x00ff00, 0);
     }
 
     // Helpers
@@ -995,8 +1014,9 @@ const mpos = {
       }, // perceptual innerHTML fuzz?
       simhashKey(rect, mip) {
         const el = rect.el;
-        if (!el || rect.minor === "native" || rect.minor === "self") return "";
-        if (rect.ux.u.has("phase") || rect.ux.u.has("tween") || rect.diffs.simhash) return "";
+        if (!el || rect.uv?.detached || rect.minor === "native" || rect.minor === "self") return "";
+        if (/^(INPUT|TEXTAREA|SELECT|OPTION|IMG|CANVAS|VIDEO)$/.test(el.tagName)) return "";
+        if (rect.ux.u.has("phase") || rect.diffs.simhash || (rect.frame > 1 && rect.ux.u.has("tween"))) return "";
         const st = rect.css?.style && !rect.css.style.none ? rect.css.style : window.getComputedStyle(el);
         if (!st) return "";
 
@@ -1061,6 +1081,7 @@ const mpos = {
       // Sync TSL uniform if shader is already bound
       if (atlas.instanced?.userData?.shader) {
         atlas.instanced.userData.shader.userData.atlasSizeNode.value = atlas.cells;
+        atlas.instanced.userData.shader.userData.texSizeNode.value = atlas.size;
       }
     },
 
@@ -1242,8 +1263,8 @@ const mpos = {
               // CLASSIFY TYPE
               const block = node.matches(precept.block);
               // Despite reported range, impose upper limit on practical quantity
-              const abortEls = grade.elsMin >= 1_024; //|| grade.elsMin > grade.elsMax
-              const abortAtlas = grade.atlas.idxMip >= 256; // || grade.idxMip > grade.elsMin
+              const abortEls = grade.elsMin >= 16_384; //|| grade.elsMin > grade.elsMax
+              const abortAtlas = grade.atlas.idxMip >= 2_048; // || grade.idxMip > grade.elsMin
               if (block || abortEls || abortAtlas) {
                 console.log("skip", node.nodeName);
                 //rect.el = null
@@ -2482,11 +2503,19 @@ const mpos = {
           candidates.push({ rect, prio, isPhase, isTween });
         }
       }
-      candidates.sort((a, b) => a.prio - b.prio);
+      //round robin
+      candidates.sort((a, b) => a.prio - b.prio || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0));
+
+      const MAX_IN_FLIGHT = time.quality < 0.5 ? 4 : 16;
+      drain.active ||= 0;
 
       const totalBatch = candidates.length;
       for (let c = 0; c < totalBatch; c++) {
         const { rect, isPhase, isTween } = candidates[c];
+        if (drain.active >= MAX_IN_FLIGHT) {
+          drain.queue.add(rect.idx);
+          continue;
+        }
         const uv = rect.uv;
         const targetMip = qualifyMip(rect, isPhase, isTween);
         uv.slots ||= {};
@@ -2497,14 +2526,17 @@ const mpos = {
           const prev = atlas.shared.get(uv.sharedKey);
           if (prev && --prev.refs <= 0) atlas.shared.delete(uv.sharedKey);
           uv.sharedKey = "";
+          uv.detached = true;
           uv.slots[targetMip] = null;
         }
 
         // 2. Shared Cell Hit: reuse already-painted cell & skip toSvg completely
+        // 2. Shared Cell Hit: reuse pending or painted cell & skip duplicate toSvg
         if (nextKey && !uv.sharedKey) {
           const hit = atlas.shared.get(nextKey);
-          if (hit && hit.ready) {
+          if (hit) {
             hit.refs++;
+            hit.rects.push(rect);
             uv.sharedKey = nextKey;
             uv.slots[targetMip] = hit.slot;
             uv.mip = hit.slot.mip;
@@ -2513,21 +2545,16 @@ const mpos = {
             uv.y = hit.slot.y;
             uv.wX = hit.slot.wX;
             uv.wY = hit.slot.wY;
-            rect.state = (rect.state & ~Rect.ST_DIRTY) | Rect.ST_CELL | Rect.ST_PAINTED;
-            rect.ux.o = 0;
-            rect.ux.u.delete("phase");
-            rect.ux.u.delete("tween");
-            batchDecoded++;
+            rect.state = (rect.state & ~Rect.ST_DIRTY) | Rect.ST_CELL | (hit.ready ? Rect.ST_PAINTED : 0);
+            if (hit.ready) batchDecoded++;
             continue;
           }
         }
 
         // Consume dirty flags & lock only this rect while in-flight
-        rect.ux.o = 0;
-        rect.ux.u.delete("phase");
-        rect.ux.u.delete("tween");
         rect.state |= Rect.ST_DIRTY;
         pendingInBatch++;
+        drain.active++;
 
         let sharedEntry = null;
         let done = false;
@@ -2535,10 +2562,17 @@ const mpos = {
           if (done) return;
           done = true;
           rect.state &= ~Rect.ST_DIRTY;
+          drain.active = Math.max(0, drain.active - 1);
           if (painted) {
             batchDecoded++;
             rect.state |= Rect.ST_PAINTED;
-            if (sharedEntry) sharedEntry.ready = true;
+            rect.paintFrame = step.frame;
+            if (sharedEntry) {
+              sharedEntry.ready = true;
+              for (let r = 0; r < sharedEntry.rects.length; r++) {
+                sharedEntry.rects[r].state |= Rect.ST_PAINTED;
+              }
+            }
           }
           if (--pendingInBatch <= 0) {
             if (grade.batch !== mpvar.batch) {
@@ -2557,21 +2591,43 @@ const mpos = {
         let slot = uv.slots[targetMip];
         if (!slot || slot.w === 0) {
           let mm = atlas.uv[targetMip];
-          const cellsMipMax = ((mm.span / targetMip) * atlas.cells) / targetMip;
+          const wTarget = Number(targetMip);
+          const cellsMipMax = Math.floor(mm.span / wTarget) * Math.floor(atlas.cells / wTarget);
           let allocMip = targetMip;
           let w, idxUVW;
           if (targetMip != "+1.00" && cellsMipMax > mm.idx) {
-            w = Number(targetMip);
-            idxUVW = mm.idx++;
+            w = wTarget;
+            idxUVW = mm.idx;
           } else {
             allocMip = "+1.00";
             w = 1;
-            idxUVW = atlas.uv["+1.00"].idx++;
+            idxUVW = atlas.uv["+1.00"].idx;
           }
           mm = atlas.uv[allocMip];
           const cols = mm.span / w;
+          const yCheck = Math.floor(idxUVW / cols) * mm.map;
+          if (yCheck + mm.map > atlas.size) {
+            mm.span++;
+            atlas.cells = Object.values(atlas.uv).reduce((sum, u) => sum + u.span, 0);
+            for (const key in atlas.uv) atlas.uv[key].idx = 0;
+            atlas.shared.clear();
+            for (const r of grade.rects.values()) {
+              if (r.uv?.mip) {
+                r.uv.w = 0;
+                r.uv.slots = null;
+                r.uv.sharedKey = "";
+                r.state &= ~(Rect.ST_CELL | Rect.ST_PAINTED | Rect.ST_DIRTY);
+              }
+            }
+            drain.queue.clear();
+            drain.active = 0;
+            mpos.mod.setAtlas(grade);
+            mpos.step.sync(grade);
+            return;
+          }
+          mm.idx++;
           const x = (w === 1 ? 0 : atlas.uv["+1.00"].map * mm.xColumn) + (idxUVW % cols) * mm.map;
-          const y = Math.floor(idxUVW / cols) * mm.map;
+          const y = yCheck;
           slot = uv.slots[targetMip] = {
             mip: allocMip,
             w,
@@ -2580,12 +2636,11 @@ const mpos = {
             wX: (0.0001 + ((0.5 + x) | 0)) / atlas.size,
             wY: (0.0001 + ((0.5 + y) | 0) + mm.map) / atlas.size,
           };
-
-          if (nextKey) {
-            uv.sharedKey = nextKey;
-            sharedEntry = { slot, refs: 1, ready: false };
-            atlas.shared.set(nextKey, sharedEntry);
-          }
+        }
+        if (nextKey) {
+          uv.sharedKey = nextKey;
+          sharedEntry = { slot, refs: 1, ready: false, rects: [rect] };
+          atlas.shared.set(nextKey, sharedEntry);
         }
 
         uv.mip = slot.mip;
@@ -2782,7 +2837,7 @@ const mpos = {
           //
           // Primitive feature differ (backgroundColor)
           // TODO: ad-hoc flags (clipping scroll, linked:toolgroup, catmull metaballs)
-          if (inPolar && (rect.ux.u.has("tween") || rect.ux.u.has("phase"))) {
+          if (inPolar && (rate || rect.ux.u.has("tween") || rect.ux.u.has("phase"))) {
             // Instance color phase (pre/post)
             instanced.getColorAt(i, swatch.old);
 
@@ -2812,7 +2867,7 @@ const mpos = {
           let x, y, z;
           const uv = rect.uv;
           if (rate || inPolar) {
-            if (uv || rect.minor === "self") {
+            if (uv && uv.w > 0) {
               // rated structure/hierarchy crossed boundary
               if (uv && rect.state & Rect.ST_PAINTED && inPolar) {
                 x = uv.wX;
@@ -3424,19 +3479,6 @@ class Grade {
     // TODO: offscreenCanvas, transferControls, multiple readback, imageBitmap, copyTexture...
     //developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Pixel_manipulation_with_canvas
     //devnook.github.io/OffscreenCanvasDemo/use-with-lib.html
-
-    atlas.uv = Object.fromEntries(
-      (opts.uv || [0, 0.25, 0.5, 1, 2]).map((r) => [
-        `+${r.toFixed(2)}`,
-        {
-          // mipmap[ratio]: { idx[count], span[cells], area[pixels] }
-          // 1.00 === this.#lock
-          idx: 0,
-          span: r === 0 ? 0 : Math.max(1, Math.round(atlas.cells * (r === 2 ? 0.2 : r * 0.5))),
-          area: Math.round(atlas.size * 4 ** r * r),
-        },
-      ]),
-    );
   }
 
   atlas = {
@@ -3450,13 +3492,11 @@ class Grade {
     swatch: { alpha: "rgba( 0, 128, 128, 0.125 )", new: new THREE.Color(), old: new THREE.Color(), x: 0.6, y: 1.0 }, // cyan guide structure
     uv: {
       // mipmap[ratio]: { idx[count], span[cells], area[pixels] }
-      /*
       "+0.00": { idx: 0, span: 0, area: 0 },
       "+0.25": { idx: 0, span: 1, area: 12 * 16 },
       "+0.50": { idx: 0, span: 2, area: 16 * 32 },
       "+1.00": { idx: 0, span: 5, area: 36 * 64 }, //this.#lock
       "+2.00": { idx: 0, span: 2, area: 128 * 128 },
-      */
     },
     uvOffset: {}, // atlas coordinate
     mmFull: false,

@@ -2,6 +2,19 @@ import * as THREE from "three/webgpu";
 import { mpos, mpvar, Rect } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
+const TEMPLATES = ["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"];
+
+function mulberry32(seed = 1337) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const mkStats = () => {
   const z = () => Object.fromEntries(KEYS.map((k) => [k, 0]));
   const inst = mpvar.grade?.atlas?.instanced,
@@ -16,9 +29,27 @@ const mkStats = () => {
     max: z(),
     o16: z(),
     clk: { gate: 0, pp: 0, sub: 0, fuse: 0, qMin: 1, qSum: 0, qN: 0 },
-    atl: { tot: 0, key: 0, alloc: 0, paint: 0, dirty: 0, rev: 0, trim: 0, bleed: 0, lod: new Array(3).fill(0), mips: { "+0.25": 0, "+0.50": 0, "+1.00": 0, "+2.00": 0 }, shared: "0 pools / 0 saved", up: 0, vTex: tex?.version || 0 },
+    atl: {
+      tot: 0,
+      key: 0,
+      alloc: 0,
+      paint: 0,
+      dirty: 0,
+      rev: 0,
+      trim: 0,
+      bleed: 0,
+      lod: new Array(3).fill(0),
+      mips: { "+0.25": 0, "+0.50": 0, "+1.00": 0, "+2.00": 0 },
+      shared: "0 pools / 0 saved",
+      up: 0,
+      vTex: tex?.version || 0,
+      decodes: 0,
+      decodeMs: 0,
+      decodeMaxMs: 0,
+    },
     gpu: { boxUp: 0, rgbUp: 0, uvUp: 0, vBox: inst?.instanceMatrix?.version || 0, vRgb: inst?.instanceColor?.version || 0, vUv: uv?.version || 0, ranges: [0, 0, 0] },
     bloom: new Array(4).fill(0),
+    dirtyT0: new Map(),
   };
 };
 let st = mkStats(),
@@ -68,6 +99,7 @@ function sample(elap, k) {
     st.atl.vTex = vt;
   }
 
+  const now = performance.now();
   let key = 0,
     alloc = 0,
     paint = 0,
@@ -78,17 +110,33 @@ function sample(elap, k) {
     lod = new Array(3).fill(0),
     mips = { "+0.25": 0, "+0.50": 0, "+1.00": 0, "+2.00": 0 },
     bl = new Array(4).fill(0);
+
   for (const r of g.rects.values()) {
     if (!r) continue;
     if (r.state & Rect.ST_REVOKED) {
       rev++;
+      st.dirtyT0.delete(r.idx);
       continue;
     }
     if (r.state & Rect.ST_KEYED) key++;
     if (r.major === "atlas") {
+      const isDirty = Boolean(r.state & Rect.ST_DIRTY);
+      const isPainted = Boolean(r.state & Rect.ST_PAINTED);
+      if (isDirty && !st.dirtyT0.has(r.idx)) {
+        st.dirtyT0.set(r.idx, now);
+      } else if (!isDirty && st.dirtyT0.has(r.idx)) {
+        const dt = now - st.dirtyT0.get(r.idx);
+        st.dirtyT0.delete(r.idx);
+        if (isPainted) {
+          st.atl.decodes++;
+          st.atl.decodeMs += dt;
+          if (dt > st.atl.decodeMaxMs) st.atl.decodeMaxMs = dt;
+        }
+      }
+
       if (r.state & Rect.ST_CELL) alloc++;
-      if (r.state & Rect.ST_PAINTED) paint++;
-      if (r.state & Rect.ST_DIRTY) dirty++;
+      if (isPainted) paint++;
+      if (isDirty) dirty++;
       if (r.inPolar >= g.inPolar) trim++;
       else if (r.inPolar + 0.5 >= g.inPolar) bleed++;
       if (r.lod >= 0 && r.lod <= 2) lod[r.lod]++;
@@ -96,6 +144,7 @@ function sample(elap, k) {
     }
     if (typeof r.bloom?.code === "number") bl[r.bloom.code] = (bl[r.bloom.code] || 0) + 1;
   }
+
   let pools = 0,
     saved = 0;
   if (g.atlas?.shared) {
@@ -107,7 +156,20 @@ function sample(elap, k) {
     }
   }
   const tot = g.major?.atlas?.size || 0;
-  st.atl = { tot, key, alloc, paint, dirty, rev, trim, bleed, lod, mips, shared: `${pools} pools / ${saved} saved`, up: st.atl.up, vTex: st.atl.vTex };
+  st.atl = {
+    ...st.atl,
+    tot,
+    key,
+    alloc,
+    paint,
+    dirty,
+    rev,
+    trim,
+    bleed,
+    lod,
+    mips,
+    shared: `${pools} pools / ${saved} saved`,
+  };
   if (k === "rate") for (let i = 0; i < 4; i++) st.bloom[i] += bl[i];
   if (paint > 0 && st.firstMs === null) st.firstMs = elap;
   if (tot > 0 && paint + dirty >= tot && paint > 0 && st.allMs === null) st.allMs = elap;
@@ -131,10 +193,11 @@ function wrap(obj, k) {
 }
 
 const PRESETS = {
-  "Test A: 60Hz (no bloom)": { delay: 16.666, bloom: false, reload: false, lag: false },
-  "Test B: 125ms + BLOOM": { delay: 125, bloom: true, reload: false, lag: false },
-  "Test C: 500ms Cold Reload": { delay: 500, bloom: false, reload: true, lag: false },
-  "Test D: #lag Flood (8s)": { delay: 16.666, bloom: false, reload: false, lag: true, durationMs: 8000 },
+  "Test A: 60Hz (no bloom)": { delay: 16.666, bloom: false, reload: false, lag: false, flood: 0 },
+  "Test B: 125ms + BLOOM": { delay: 125, bloom: true, reload: false, lag: false, flood: 0 },
+  "Test C: 500ms Cold Reload": { delay: 500, bloom: false, reload: true, lag: false, flood: 0 },
+  "Test D: #lag Flood (8s)": { delay: 16.666, bloom: false, reload: false, lag: true, flood: 0, durationMs: 8000 },
+  "Test E: Dynamic Flood (500)": { delay: 16.666, bloom: true, reload: false, lag: false, flood: 500, durationMs: 5000 },
 };
 
 const doTest = {
@@ -143,14 +206,25 @@ const doTest = {
   reports: [],
   chaosTimer: null,
   ui: {
+    template: "xml_suite.html",
     preset: "Test A: 60Hz (no bloom)",
     durationMs: 4000,
     chaos: false,
+    seed: 1337,
     blurProof: true,
-    run: () => doTest.battery({ durationMs: doTest.ui.durationMs, ...PRESETS[doTest.ui.preset], chaos: doTest.ui.chaos }),
+    run: () =>
+      doTest.battery({
+        template: doTest.ui.template,
+        durationMs: doTest.ui.durationMs,
+        ...PRESETS[doTest.ui.preset],
+        chaos: doTest.ui.chaos,
+        seed: doTest.ui.seed,
+      }),
+    runAllTemplates: () => doTest.suite(),
     copy: () => doTest.copy(),
     clear: () => {
       doTest.reports.length = 0;
+      document.getElementById("mp-flood-host")?.remove();
       console.log("[doTest] Cleared saved runs.");
     },
   },
@@ -171,15 +245,42 @@ const doTest = {
       origFocus = null;
     }
   },
-  startChaos() {
+  spawnFlood(count = 500) {
+    const root = mpvar.grade?.el || document.querySelector("main");
+    if (!root || !mpvar.grade) return;
+    document.getElementById("mp-flood-host")?.remove();
+
+    const host = document.createElement("div");
+    host.id = "mp-flood-host";
+    host.className = "mp-allow";
+    host.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;padding:8px;";
+
+    const rand = mulberry32(this.ui.seed + count);
+    const palette = ["#2a9d8f", "#e76f51", "#264653", "#e9c46a"];
+    for (let i = 0; i < count; i++) {
+      const card = document.createElement("div");
+      card.className = "mp-poster";
+      // 75% identical cards per bucket to exercise shared-cell copy-on-write; 25% unique
+      const sharedBucket = rand() < 0.75 ? i % 8 : i;
+      const bg = palette[sharedBucket % palette.length];
+      card.style.cssText = `width:48px;height:32px;background:${bg};color:#fff;font:10px monospace;padding:2px;`;
+      card.textContent = `N#${sharedBucket}`;
+      host.appendChild(card);
+    }
+    root.appendChild(host);
+    mpos.mod.add(host, { grade: mpvar.grade });
+  },
+  startChaos(seed = this.ui.seed) {
     this.stopChaos();
+    const rand = mulberry32(seed);
     this.chaosTimer = setInterval(() => {
-      window.scrollTo({ top: Math.random() * Math.max(0, document.body.scrollHeight - window.innerHeight), behavior: "instant" });
+      const maxScroll = Math.max(0, document.body.scrollHeight - window.innerHeight);
+      window.scrollTo({ top: rand() * maxScroll, behavior: "instant" });
       const els = document.querySelectorAll("[data-idx]");
       if (els.length) {
-        const el = els[(Math.random() * els.length) | 0];
+        const el = els[(rand() * els.length) | 0];
         el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
-        if (Math.random() < 0.25) el.click();
+        if (rand() < 0.25) el.click();
       }
     }, 250);
   },
@@ -204,6 +305,13 @@ const doTest = {
     if (!mpvar.gui) return setTimeout(() => this.attachGui(), 250);
     if (this.guiFolder) this.guiFolder.destroy();
     const f = mpvar.gui.addFolder("Tests");
+    f.add(this.ui, "template", TEMPLATES)
+      .name("template")
+      .onChange(async (tpl) => {
+        mpvar.opt.request = tpl;
+        await mpvar.tool.load(tpl, { io: "xml", node: "main" });
+        await mpos.mod.add();
+      });
     f.add(this.ui, "preset", Object.keys(PRESETS))
       .name("preset")
       .onChange((k) => {
@@ -211,10 +319,13 @@ const doTest = {
       });
     f.add(this.ui, "durationMs", 1000, 15000, 1000).name("duration (ms)").listen();
     f.add(this.ui, "chaos").name("synthetic UX");
+
+    f.add(this.ui, "seed", 1, 99999, 1).name("PRNG seed");
     f.add(this.ui, "blurProof")
       .name("fix standby")
       .onChange((v) => this.setBlurProof(v));
     f.add(this.ui, "run").name("run");
+    f.add(this.ui, "runAllTemplates").name("run all 4 templates");
     f.add(this.ui, "copy").name("copy (JSON)");
     f.add(this.ui, "clear").name("clear");
     this.guiFolder = f;
@@ -224,38 +335,94 @@ const doTest = {
     st = mkStats();
     if (reload) mpvar.opt.update();
   },
-  battery(opts = {}) {
+  async battery(opts = {}) {
     const ms = opts.durationMs ?? this.ui.durationMs ?? 4000;
     if (this.ui.blurProof) this.setBlurProof(true);
+    if (opts.template && opts.template !== mpvar.opt.request) {
+      mpvar.opt.request = opts.template;
+      await mpvar.tool.load(opts.template, { io: "xml", node: "main" });
+      await mpos.mod.add();
+    }
     if ("delay" in opts) {
       mpvar.opt.delay = mpvar.time.delay = opts.delay;
       mpos.ux.reflow({ type: "delay", value: opts.delay });
     }
     if ("bloom" in opts) mpvar.opt.bloom = opts.bloom;
     this.reset(Boolean(opts.reload));
+    if (opts.flood > 0) this.spawnFlood(opts.flood);
     if (opts.lag) document.querySelector("#lag")?.click();
-    if (opts.chaos) this.startChaos();
-    console.log(`[doTest] ${ms}ms`, { delay: mpvar.opt.delay, bloom: mpvar.opt.bloom, lag: Boolean(opts.lag), chaos: Boolean(opts.chaos) });
+    if (opts.chaos) this.startChaos(opts.seed ?? this.ui.seed);
+    console.log(`[doTest] ${opts.template || mpvar.opt.request} | ${ms}ms, {
+delay: mpvar.opt.delay,
+bloom: mpvar.opt.bloom,
+flood: opts.flood || 0,
+lag: Boolean(opts.lag),
+chaos: Boolean(opts.chaos),
+seed: opts.seed ?? this.ui.seed,
+}`);
     return new Promise((r) =>
       setTimeout(() => {
         this.stopChaos();
-        this.report(ms);
+        this.report(ms, opts);
         r(st);
       }, ms),
     );
   },
-  report(durationMs = this.ui.durationMs) {
+  async suite(presetKey = this.ui.preset) {
+    const cfg = PRESETS[presetKey] || PRESETS["Test A: 60Hz (no bloom)"];
+    for (const tpl of TEMPLATES) {
+      this.ui.template = tpl;
+      await this.battery({ template: tpl, ...cfg, chaos: this.ui.chaos, seed: this.ui.seed });
+    }
+    console.log(`[doTest] Completed suite across ${TEMPLATES.length} templates.`);
+  },
+  report(durationMs = this.ui.durationMs, opts = {}) {
     const sec = Math.max(0.001, (performance.now() - st.t0) / 1000);
-    const stages = KEYS.map((k) => ({ stage: k, calls: st.calls[k], hz: +(st.calls[k] / sec).toFixed(1), avgMs: st.calls[k] ? +(st.ms[k] / st.calls[k]).toFixed(3) : 0, maxMs: +st.max[k].toFixed(3), o16: st.o16[k], totMs: +st.ms[k].toFixed(1) }));
-    const { vTex, ...atlClean } = st.atl;
-    const atlas = { ...atlClean, upHz: +(st.atl.up / sec).toFixed(1), gpuUploads: `box=${st.gpu.boxUp} rgb=${st.gpu.rgbUp} uv=${st.gpu.uvUp}`, lastFloats: { box: st.gpu.ranges[0], rgb: st.gpu.ranges[1], uv: st.gpu.ranges[2] }, firstMs: st.firstMs, allMs: st.allMs };
-    const clock = { delay: mpvar.time.delay, xformPerSync: +(st.calls.transforms / (st.calls.sync || 1)).toFixed(2), qAvg: +(st.clk.qSum / (st.clk.qN || 1)).toFixed(3), qMin: st.clk.qMin, clk: st.clk, bloom: { none: st.bloom[0], green: st.bloom[1], red: st.bloom[2], brown: st.bloom[3] } };
+    const stages = KEYS.map((k) => ({
+      stage: k,
+      calls: st.calls[k],
+      hz: +(st.calls[k] / sec).toFixed(1),
+      avgMs: st.calls[k] ? +(st.ms[k] / st.calls[k]).toFixed(3) : 0,
+      maxMs: +st.max[k].toFixed(3),
+      o16: st.o16[k],
+      totMs: +st.ms[k].toFixed(1),
+    }));
+    const { vTex, decodeMs, ...atlClean } = st.atl;
+    const [rBox, rRgb, rUv] = st.gpu.ranges;
+    const atlas = {
+      ...atlClean,
+      decodeAvgMs: st.atl.decodes ? +(decodeMs / st.atl.decodes).toFixed(2) : 0,
+      decodeMaxMs: +st.atl.decodeMaxMs.toFixed(2),
+      upHz: +(st.atl.up / sec).toFixed(1),
+      gpuUploads: `box=${st.gpu.boxUp} rgb=${st.gpu.rgbUp} uv=${st.gpu.uvUp}`,
+      lastFloats: { box: rBox, rgb: rRgb, uv: rUv },
+      firstMs: st.firstMs,
+      allMs: st.allMs,
+    };
+    const [bNone, bGreen, bRed, bBrown] = st.bloom;
+    const clock = {
+      delay: mpvar.time.delay,
+      xformPerSync: +(st.calls.transforms / (st.calls.sync || 1)).toFixed(2),
+      qAvg: +(st.clk.qSum / (st.clk.qN || 1)).toFixed(3),
+      qMin: st.clk.qMin,
+      clk: st.clk,
+      bloom: { none: bNone, green: bGreen, red: bRed, brown: bBrown },
+    };
     console.table(stages);
     console.log("Atlas/GPU:", atlas);
     console.log("Clock/BLOOM:", clock);
-    this.reports.push({ preset: this.ui.preset, durationMs, stages, atlas, clock });
+    this.reports.push({
+      template: opts.template || mpvar.opt.request,
+      preset: this.ui.preset,
+      seed: opts.seed ?? this.ui.seed,
+      durationMs,
+      stages,
+      atlas,
+      clock,
+    });
     console.log(`[doTest] Saved run #${this.reports.length}.`);
   },
+
   copy() {
     if (!this.reports.length) this.report();
     navigator.clipboard?.writeText(JSON.stringify(this.reports));
