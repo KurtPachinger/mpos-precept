@@ -3,6 +3,27 @@
  */
 import * as THREE from "three/webgpu";
 
+export function toMay(object, off) {
+  if (!object) return;
+
+  if (object.isInstancedMesh) {
+    const matrixUpdate = off ? "matrixAutoUpdate" : "needsUpdate";
+    object.instanceMatrix[matrixUpdate] = !off;
+
+    if (off) {
+      //const localClipPlane = [];
+      object.computeBoundingSphere();
+      object.computeBoundingBox();
+    }
+
+    // ... existing boundingSphere/Box ...
+  } else if (object.isMesh || object.isGroup) {
+    if (off) object.matrixAutoUpdate = false;
+    else object.matrixWorldNeedsUpdate = true;
+    if (object.isMesh && off) object.geometry.computeBoundingBox();
+  }
+}
+
 export const toRange = {
   enabled: true,
   reset: [0x7fffffff, -1, 0x7fffffff, -1, 0x7fffffff, -1],
@@ -30,27 +51,6 @@ export const toRange = {
     b.set(this.reset);
   },
 };
-
-export function toMay(object, off) {
-  if (!object) return;
-
-  if (object.isInstancedMesh) {
-    const matrixUpdate = off ? "matrixAutoUpdate" : "needsUpdate";
-    object.instanceMatrix[matrixUpdate] = !off;
-
-    if (off) {
-      //const localClipPlane = [];
-      object.computeBoundingSphere();
-      object.computeBoundingBox();
-    }
-
-    // ... existing boundingSphere/Box ...
-  } else if (object.isMesh || object.isGroup) {
-    if (off) object.matrixAutoUpdate = false;
-    else object.matrixWorldNeedsUpdate = true;
-    if (object.isMesh && off) object.geometry.computeBoundingBox();
-  }
-}
 
 export function toBundle(group, on = true) {
   if (!on || typeof THREE.BundleGroup !== "function") return group;

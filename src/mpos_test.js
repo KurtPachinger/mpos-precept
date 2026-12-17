@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { mpos, mpvar, Rect } from "./mpos.js";
+import { mpos, mpvar, Rect, Assets, TTime, Utils } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
 const TEMPLATES = ["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"];
@@ -19,7 +19,7 @@ const mkStats = () => {
   const z = () => Object.fromEntries(KEYS.map((k) => [k, 0]));
   const inst = mpvar.grade?.atlas?.instanced,
     uv = mpvar.grade?.atlas?.uvOffset;
-  const tex = mpvar.mat_shader?.userData?.t;
+  const tex = Assets.mat_shader?.userData?.t;
   return {
     t0: performance.now(),
     firstMs: null,
@@ -58,7 +58,7 @@ let st = mkStats(),
 
 function sample(elap, k) {
   const g = mpvar.grade,
-    t = mpvar.time;
+    t = TTime;
   if (!t) return;
   if (k === "sync") {
     if (t.st.gate) st.clk.gate++;
@@ -93,7 +93,7 @@ function sample(elap, k) {
       gp.ranges[2] = uv.updateRanges[0]?.count ?? inst.count * 3;
     }
   }
-  const vt = mpvar.mat_shader?.userData?.t?.version || 0;
+  const vt = Assets.mat_shader?.userData?.t?.version || 0;
   if (vt !== st.atl.vTex) {
     st.atl.up += Math.max(1, vt - st.atl.vTex);
     st.atl.vTex = vt;
@@ -238,7 +238,7 @@ const doTest = {
     if (on && !origFocus) {
       origFocus = document.hasFocus.bind(document);
       document.hasFocus = () => true;
-      if (mpvar.time) mpvar.time.slow = false;
+      if (TTime) TTime.slow = false;
       mpvar.renderer?.setPixelRatio?.(1);
     } else if (!on && origFocus) {
       document.hasFocus = origFocus;
@@ -309,7 +309,7 @@ const doTest = {
       .name("template")
       .onChange(async (tpl) => {
         mpvar.opt.request = tpl;
-        await mpvar.tool.load(tpl, { io: "xml", node: "main" });
+        await Utils.load(tpl, { io: "xml", node: "main" });
         await mpos.mod.add();
       });
     f.add(this.ui, "preset", Object.keys(PRESETS))
@@ -340,11 +340,11 @@ const doTest = {
     if (this.ui.blurProof) this.setBlurProof(true);
     if (opts.template && opts.template !== mpvar.opt.request) {
       mpvar.opt.request = opts.template;
-      await mpvar.tool.load(opts.template, { io: "xml", node: "main" });
+      await Utils.load(opts.template, { io: "xml", node: "main" });
       await mpos.mod.add();
     }
     if ("delay" in opts) {
-      mpvar.opt.delay = mpvar.time.delay = opts.delay;
+      mpvar.opt.delay = TTime.delay = opts.delay;
       mpos.ux.reflow({ type: "delay", value: opts.delay });
     }
     if ("bloom" in opts) mpvar.opt.bloom = opts.bloom;
@@ -401,7 +401,7 @@ seed: opts.seed ?? this.ui.seed,
     };
     const [bNone, bGreen, bRed, bBrown] = st.bloom;
     const clock = {
-      delay: mpvar.time.delay,
+      delay: TTime.delay,
       xformPerSync: +(st.calls.transforms / (st.calls.sync || 1)).toFixed(2),
       qAvg: +(st.clk.qSum / (st.clk.qN || 1)).toFixed(3),
       qMin: st.clk.qMin,

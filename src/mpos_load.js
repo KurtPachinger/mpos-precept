@@ -3,7 +3,7 @@
  * @author KuThPa
  */
 
-import { mpos, mpvar } from "./mpos.js";
+import { mpos, mpvar, Utils, Assets } from "./mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 
@@ -33,7 +33,7 @@ let _OPENCV = await window.cv();
  * Match mime to Loader, hook, and fit resource
  */
 const doLoad = async function (rect, dummy) {
-  const { cache, grade, geo, mat, mat_shape, mat_line, tool, opt } = mpvar;
+  const { cache, grade } = mpvar;
 
   let source = rect.el;
   const uri = source.data || source.src || source.currentSrc || source.href;
@@ -75,8 +75,8 @@ const doLoad = async function (rect, dummy) {
 
   // --- ARCHETYPE 1: LIVE MEDIA ELEMENT CONDUITS (VIDEO & GIF) ---
   if (MIMES.VIDEO.includes(mime) || MIMES.GIF.includes(mime)) {
-    const material = mat_shape.clone();
-    const mesh = new THREE.Mesh(geo, [mat, mat, mat, mat, material, mat_line]);
+    const material = Assets.mat_shape.clone();
+    const mesh = new THREE.Mesh(Assets.geo, [Assets.mat, Assets.mat, Assets.mat, Assets.mat, material, Assets.mat_line]);
 
     if (MIMES.VIDEO.includes(mime)) {
       const texture = new THREE.VideoTexture(source);
@@ -106,7 +106,7 @@ const doLoad = async function (rect, dummy) {
 
           let tempCanvas = document.createElement("canvas");
           let tempCtx = tempCanvas.getContext("2d");
-          const [width, height] = tool.pyr(gif.lsd.width, gif.lsd.height, 64);
+          const [width, height] = Utils.pyr(gif.lsd.width, gif.lsd.height, 64);
           let frameImageData;
 
           frames.forEach((frame) => {
@@ -166,7 +166,7 @@ const doLoad = async function (rect, dummy) {
         dummy = mpos.set.box({ el: source });
       }
 
-      const [width, height] = tool.pyr(source.naturalWidth, source.naturalHeight, 96);
+      const [width, height] = Utils.pyr(source.naturalWidth, source.naturalHeight, 96);
 
       grade.atlas.renderer
         .toSvg(source, { width: width, height: height })
@@ -284,7 +284,7 @@ const doLoad = async function (rect, dummy) {
         if (geometriesToMerge.length > 0) {
           const mergedGeometry = mergeGeometries(geometriesToMerge, false);
           for (let g = 0; g < geometriesToMerge.length; g++) geometriesToMerge[g].dispose();
-          const material = mat_shape.clone();
+          const material = Assets.mat_shape.clone();
           material.color.setRGB(1, 1, 1);
           material.vertexColors = true;
           if (hasTransparency) material.transparent = true;
@@ -321,7 +321,7 @@ const OPENCVLoader = function (image, group, dummy) {
 
     // 1. Fast downsample directly into pyr & convert to CIE Lab (no heavy bilateralFilter)
     const pyr = track(new cv.Mat());
-    const [pw, ph] = mpvar.tool.pyr(W, H, maxClusters * 10);
+    const [pw, ph] = Utils.pyr(W, H, maxClusters * 10);
     cv.resize(src, pyr, { width: pw, height: ph }, 0, 0, cv.INTER_NEAREST);
 
     const pyrRgb = track(new cv.Mat());
@@ -501,7 +501,7 @@ const OPENCVLoader = function (image, group, dummy) {
     centroids = centroids.filter((u) => Object.keys(u.retr).length > 0);
   } catch (error) {
     const errEl = document.getElementById("errorMessage");
-    if (errEl) errEl.innerHTML = error;
+    if (errEl) errEl.textContent = String(error);
   } finally {
     for (let i = toDelete.length - 1; i >= 0; i--) {
       toDelete[i].delete();
@@ -560,7 +560,7 @@ const OPENCVLoader = function (image, group, dummy) {
         allGeoms[g].dispose();
       }
 
-      const material = mpvar.mat_shape.clone();
+      const material = Assets.mat_shape.clone();
       material.color.setRGB(1, 1, 1);
       material.vertexColors = true;
       material.alphaHash = false;
@@ -945,5 +945,4 @@ class SDFLoader extends THREE.Mesh {
   }
 }
 
-// ..., opencv, SDFLoader
-export { doLoad };
+export { doLoad, OPENCVLoader, SDFLoader };
