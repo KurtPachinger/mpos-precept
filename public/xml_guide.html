@@ -126,71 +126,88 @@
 <template>
   <script>
     //_THREE_
-    const { controls, camera, fov } = mpvar;
-    const prevCam = camera.position.clone();
-    const prevTarget = controls.target.clone();
+    {
+      const { mpvar } = MP;
+      const { fov, controls, camera } = mpvar;
+      const prevCam = camera.position.clone();
+      const prevTarget = controls.target.clone();
+      const _lerpTarget = new THREE.Vector3();
 
-    window.scrollTo(0, 0);
-    camera.position.set(fov.width * 0.5, -fov.height * 0.5, 900);
-    controls.target.set(fov.width * 0.5, -fov.height * 0.5, 0);
-    controls.update();
+      window.scrollTo(0, 0);
+      camera.position.set(fov.width * 0.5, -fov.height * 0.5, 900);
+      controls.target.set(fov.width * 0.5, -fov.height * 0.5, 0);
+      controls.update();
 
-    const tooltip = document.querySelector("#tooltip");
-    const nav = document.querySelector("nav");
-    const slides = [...document.querySelectorAll("main > section")];
-    const meta = [
-      { picture: "<big>📎</big>Hello! Willkommen!", focus: "nav" },
-      { picture: "<big>🎚️</big>Controls affect FPS", focus: ".lil-gui" },
-      { picture: "<big>👆</big>Events raycast map", focus: "#atlas" },
-      { picture: "<big>⚙️</big>Environment hook", focus: "#mp" },
-    ];
+      const tooltip = document.querySelector("#tooltip");
+      const nav = document.querySelector("nav");
+      const slides = [...document.querySelectorAll("main > section")];
+      const meta = [
+        { picture: "<big>📎</big>Hello! Willkommen!", focus: "nav" },
+        { picture: "<big>🎚️</big>Controls affect FPS", focus: ".lil-gui" },
+        { picture: "<big>👆</big>Events raycast map", focus: "#atlas" },
+        { picture: "<big>⚙️</big>Environment hook", focus: "#mp" },
+      ];
 
-    let step = 0;
-    let target = slides[0];
+      let step = 0;
+      let target = slides[0];
+      let timer = null;
 
-    function reveal(i) {
-      slides.forEach((s, idx) => s.classList.toggle("current", idx === i));
-      document.querySelectorAll(".focus").forEach((el) => el.classList.remove("focus"));
+      tooltip?.addEventListener(
+        "transitionend",
+        () => {
+          if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
+        },
+        { signal },
+      );
 
-      target = slides[i];
-      if (!target) {
-        clearInterval(timer);
-        if (tooltip) tooltip.innerHTML = `<picture><big>📎</big>END OF SLIDES</picture>`;
-        return;
-      }
-
-      target.scrollIntoView({ behavior: "instant", block: "center" });
-      document.querySelector(meta[i].focus)?.classList.add("focus");
-
-      if (tooltip) {
-        const host = (tooltip.offsetParent || document.body).getBoundingClientRect();
-        const h2 = (target.querySelector("h2") || target).getBoundingClientRect();
-        const side = (nav || target).getBoundingClientRect();
-        tooltip.innerHTML = `<span class="bar"></span><picture>${meta[i].picture}</picture>`;
-        tooltip.style.left = `${Math.round(side.right - host.left + 16)}px`;
-        tooltip.style.top = `${Math.round(h2.top - host.top)}px`;
-        if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
-      }
-    }
-
-    reveal(0);
-    const timer = setInterval(() => reveal(++step), 10000);
-    signal.addEventListener("abort", () => clearInterval(timer), { once: true });
-
-    return {
-      opts: { selector: "main", inPolar: 3, arc: 0.5, delay: 0.250, pointer: true },
-      onBeforeRender() {
-        if (!target) return;
-        const b = (target.querySelector("h2") || target).getBoundingClientRect();
-        controls.target.lerp({ x: b.x + b.width * 0.5, y: -(b.y + b.height * 0.5), z: 0 }, 0.25);
-        camera.lookAt(controls.target);
-      },
-      unload() {
+      function reveal(i) {
+        slides.forEach((s, idx) => s.classList.toggle("current", idx === i));
         document.querySelectorAll(".focus").forEach((el) => el.classList.remove("focus"));
-        camera.position.copy(prevCam);
-        controls.target.copy(prevTarget);
-        controls.update();
-      },
-    };
+
+        target = slides[i];
+        if (!target) {
+          clearInterval(timer);
+          if (tooltip) tooltip.innerHTML = `<picture><big>📎</big>END OF SLIDES</picture>`;
+          return;
+        }
+
+        target.scrollIntoView({ behavior: "instant", block: "center" });
+        document.querySelector(meta[i].focus)?.classList.add("focus");
+
+        if (tooltip) {
+          const host = (tooltip.offsetParent || document.body).getBoundingClientRect();
+          const h2 = (target.querySelector("h2") || target).getBoundingClientRect();
+          const side = (nav || target).getBoundingClientRect();
+          tooltip.innerHTML = `<span class="bar"></span><picture>${meta[i].picture}</picture>`;
+          tooltip.style.left = `${Math.round(side.right - host.left + 16)}px`;
+          tooltip.style.top = `${Math.round(h2.top - host.top)}px`;
+          if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
+        }
+      }
+
+      signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+
+      return {
+        opts: { selector: "main", inPolar: 3, arc: 0.5, delay: 0.25, pointer: true },
+        onCompleteTree() {
+          reveal(0);
+          timer = setInterval(() => reveal(++step), 10000);
+        },
+        onBeforeRender() {
+          if (!target) return;
+          const b = (target.querySelector("h2") || target).getBoundingClientRect();
+          _lerpTarget.set(b.x + b.width * 0.5, -(b.y + b.height * 0.5), 0);
+          controls.target.lerp(_lerpTarget, 0.25);
+          camera.lookAt(controls.target);
+        },
+        unload() {
+          clearInterval(timer);
+          document.querySelectorAll(".focus").forEach((el) => el.classList.remove("focus"));
+          camera.position.copy(prevCam);
+          controls.target.copy(prevTarget);
+          controls.update();
+        },
+      };
+    }
   </script>
 </template>

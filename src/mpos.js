@@ -424,10 +424,23 @@ const mpos = {
        * Parse formatted instructions (first, on add)
        * @param {(Comment|HTMLTemplateElement)} node #comment or template script
        */
+
+      //
+      // TEST
+      // TEST
+      //
+      // TEST
+      // TEST
+      //
+      // TEST
+      // TEST
+      //
+
       parse: function (node, grade = mpvar.grade) {
+        let text = "";
         try {
           const scriptNode = node.content ? node.content.querySelector("script") : null;
-          const text = scriptNode ? scriptNode.textContent : node.textContent;
+          text = scriptNode ? scriptNode.textContent : node.textContent;
           if (!grade || !text || !text.includes("//_THREE_")) return;
 
           console.log("%c#comment: " + text.trim().substr(0, 16), "color: #fff; background-color: #444;");
@@ -437,8 +450,9 @@ const mpos = {
           const foreign = (grade.foreign ||= Object.assign(new THREE.Group(), { name: "foreign" }));
           if (mpvar.scene && !foreign.parent) mpvar.scene.add(foreign);
 
-          const fn = new Function("THREE", "mpvar", "mpos", "foreign", "signal", `"use strict";\n${text}`);
-          const hooks = fn(THREE, mpvar, mpos, foreign, abort.signal);
+          const MP = window.MP || { mpos, mpvar, Assets, Grade, Rect, Clone, TTime, Bloom, Utils };
+          const fn = new Function("THREE", "MP", "foreign", "signal", `"use strict";\n${text}`);
+          const hooks = fn(THREE, MP, foreign, abort.signal);
 
           if (hooks && typeof hooks === "object") {
             if (hooks.opts) {
@@ -446,15 +460,18 @@ const mpos = {
               if (mpvar.uCurve) mpvar.uCurve.value = mpvar.opt.arc;
               TTime.delay = mpvar.opt.delay;
             }
-            if (typeof hooks.onBeforeRender === "function") {
-              mpvar.cache.get("onBeforeRender")[key] = hooks.onBeforeRender;
+            for (const phase of ["onBeforeRender", "onCompleteTree", "onCompleteLoader"]) {
+              if (typeof hooks[phase] === "function") {
+                const bucket = mpvar.cache.get(phase) || mpvar.cache.set(phase, {}).get(phase);
+                bucket[key] = hooks[phase];
+              }
             }
             if (typeof hooks.unload === "function") {
               mpvar.cache.set(key, { unload: hooks.unload });
             }
           }
         } catch (error) {
-          console.log(error);
+          console.error("precept.parse:", error, "\n--- Source ---\n", text);
         }
       },
     },
@@ -674,173 +691,60 @@ const mpos = {
      * Non-critical operations, as grade processes to sync
      * @param {Grade} grade
      */
-    treeSort: function (grade) {
+    treeSort: function (grade, opts = {}) {
       const { atlas, rects } = grade;
 
+      // 1. Prune ungraded rects
       for (const [idx, rect] of rects) {
-        if (rect.minor) {
-          //rect.idx = Number(idx) // key()
-        } else {
-          // remove key
+        if (!rect.minor) {
           rect.el?.removeAttribute?.("data-idx");
           rects.delete(idx);
         }
       }
 
-      //
-      // Viewport Helper (bounds mesh)
-      // no recreate, for random document idx
+      // 2. Viewport Helper (bounds mesh)
       const viewHelper = grade.el.getRootNode().body;
       if (!viewHelper.dataset["idx"]) {
-        const idx = [viewHelper.nodeName, grade.batch, new Date().getTime()].join("_");
-        const rect = new Rect(viewHelper, { idx: idx, major: "other", minor: "wire", z: -9, fix: true, add: 1 });
+        const idx = [viewHelper.nodeName, grade.batch, Date.now()].join("_");
+        const rect = new Rect(viewHelper, { idx, major: "other", minor: "wire", z: -9, fix: true, add: 1 });
         viewHelper.setAttribute("data-idx", idx);
         mpos.set.inPolar(rect);
-        //rect.ux.i = 1;
-
-        console.log("sync viewHelper", viewHelper);
-
-        // define manually
         grade.rects.set(idx, rect);
         mpos.set.key(grade, rect);
       }
 
-      // compile effects
-      //effects like mpos.mod.resetAtlas(?:)
-
-      atlas.canvas.title = `${grade.group.name}#${grade.batch} ${atlas.size}px/${atlas.cells}`;
-
-      // Run parsed //_THREE_ scripts now that all [data-idx] & rects are indexed
-      if (grade.major.scripts?.length) {
-        for (const node of grade.major.scripts) this.precept.parse(node, grade);
-        grade.major.scripts.length = 0;
-      }
-    },
-    /**
-     * Create graded records from nodes, for synthetic ux
-     * @param {(HTMLElement|String)} selector root node
-     * @param {Object} opts gui parameters
-     * @returns {Object} graded structure
-     */
-    add: async function (selector, opts = {}) {
-      const { opt, scene } = mpvar;
-      const precept = this.precept;
-
-      // options
-      opts.depth ||= opt.depth;
-      opts.parse ||= precept.parse;
-      // selector: term permits selector/element/uri, and opt default
-      opts.selector = selector || opt.selector;
-
-      // grade:
-      const isAppend = "grade" in opts;
-      let grade = opts.grade || (isAppend ? mpvar.grade : new Grade(opts));
-      if (isAppend && !grade) return;
-
-      //
-      // Element NodeIterator for geometry type
-      if (isAppend) {
-        const om = mpos.fnVar("omni", opts.selector, { grade });
-        opts.selector = om.terms[0];
-        if (!opts.selector) return grade;
-
-        const m = mpos.fnVar("march", opts.selector, {});
-        opts.zSlot = m.root;
-        opts.depth = (opts.depth || grade.depth) + opts.zSlot;
-
-        // grade append: element(s) extend existing
-        this.treeFlat(grade, opts);
-        this.treeDeep(grade, opts);
-        grade.mmFull(true);
-        this.treeSort(grade);
-      } else {
-        if (mpvar.grade?.wait === Infinity) return mpvar.grade;
-
-        // set selector (or uri object)
-        let om = mpos.fnVar("omni", opts.selector, { grade: grade });
-        let element = om.terms[0];
-        if (!element || (!!grade.wait && element.isSameNode(grade.el))) {
-          return;
-        }
-
-        // external uri loads into object resource
-        if (opts.custom) {
-          await Utils.load(opts.custom, { io: "src", node: element, attribute: "data" })
-            .then((res) => {
-              console.log("res", res);
-              if (element.contentDocument) {
-                element = element.contentDocument.body; // for CSS3D
-              }
-            })
-            .catch((err) => {
-              console.error("err: ", err); // CORS
-              return;
-            });
-        }
-
-        // dispose objects from last batch
-        grade.el = opts.selector = element;
-        grade.wait = Infinity;
-        await Utils.end();
-        if (mpvar.batch !== grade.batch) return grade;
-
-        // grade rebuild: structure is replaced
-        this.treeFlat(grade);
-        this.treeDeep(grade, opts);
-        grade.mmFull(true);
-        this.treeSort(grade);
-
-        const atlas = grade.atlas;
-        // Atlas MipMap Cell structure: Shader
+      // 3. Full-build ThreeJS atlas, instanced mesh, renderer, & DOM observer (skipped when appending to opts.grade)
+      if (!("grade" in opts)) {
         grade.resetAtlas();
         const nodeCanvas = new THREE.CanvasTexture(atlas.canvas);
         nodeCanvas.minFilter = nodeCanvas.magFilter = THREE.NearestFilter;
-        const userData = Assets.mat_shader.userData;
-        userData.nodeAtlas.value = nodeCanvas;
+        Assets.mat_shader.userData.nodeAtlas.value = nodeCanvas;
 
-        // Instanced Mesh for standard DOM structure
         const RESERVE = Math.max(grade.elsMax * 8, 8_192);
         const instanced = new THREE.InstancedMesh(Assets.geo, [Assets.mat, Assets.mat, Assets.mat, Assets.mat, Assets.mat_shader, Assets.mat_line], RESERVE);
         instanced.layers.set(2);
         instanced.frustumCulled = false;
         mpos.set.use(instanced, true);
 
-        // Base Color (affected by BLOOM, pseudo, cyan structure, texture...)
         const white = new THREE.Color(0xffffff);
-        for (let i = 0; i < instanced.count; i++) {
-          instanced.setColorAt(i, white);
-        }
+        for (let i = 0; i < instanced.count; i++) instanced.setColorAt(i, white);
 
-        // Shader Atlas
         instanced.userData.nodeShader = Assets.mat_shader;
         instanced.userData.el = grade.el;
         instanced.name = [grade.batch, grade.el.tagName].join("_");
         atlas.instanced = instanced;
         grade.group.add(instanced);
 
-        // Atlas UV Buffer
         const uvOffset = new THREE.InstancedBufferAttribute(new Float32Array(RESERVE * 3).fill(-1), 3);
         instanced.geometry.setAttribute("uvOffset", uvOffset);
         atlas.uvOffset = instanced.geometry.getAttribute("uvOffset");
 
-        //
-        // BUBKOO V2 RENDERER
         htmlToImage.getFontEmbedCSS(grade.el).then((CSS) => {
           Clone.fontEmbedCSS = CSS;
         });
         atlas.renderer = htmlToImage.createRenderer(Clone);
 
-        //
-        // TODO: BundleGroup.static
-        // TODO: instance optimization (discard degenerate / update range)
-        //   const _zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
-        //     instancedMesh.setMatrixAt(i, _zeroMatrix);
-        //   clearUpdateRanges()
-        //     addUpdateRange(offset, count);
-
-        //
-        // Differs (to set.css) for atlas (!major.other && !!minor.poster)
-        precept.simhash.oMutate = new MutationObserver((mutations) => {
+        this.precept.simhash.oMutate = new MutationObserver((mutations) => {
           for (let i = 0; i < mutations.length; i++) {
             const target = mutations[i].target.nodeType === 3 ? mutations[i].target.parentElement : mutations[i].target;
             const indexed = target?.closest?.("[data-idx]");
@@ -853,20 +757,88 @@ const mpos = {
             }
           }
         });
-        precept.simhash.oMutate.observe(grade.el, { childList: true, characterData: true, subtree: true });
+        this.precept.simhash.oMutate.observe(grade.el, { childList: true, characterData: true, subtree: true });
 
-        //
-        // Swap output
         document.querySelector("#mp #atlas").appendChild(atlas.canvas);
         mpvar.grade = grade;
-        if (scene) scene.add(grade.group);
+        if (mpvar.scene) mpvar.scene.add(grade.group);
         grade.wait = false;
       }
 
-      //
-      // Proceed (non-blocking) during tree recursion
+      atlas.canvas.title = `${grade.group.name}#${grade.batch} ${atlas.size}px/${atlas.cells}`;
+
+      // 4. Execute //_THREE_ scripts now that rects, atlas, and instanced mesh are live
+      if (grade.major.scripts?.length) {
+        for (const node of grade.major.scripts) this.precept.parse(node, grade);
+        grade.major.scripts.length = 0;
+      }
+    },
+    /**
+     * Create graded records from nodes, for synthetic ux
+     * @param {(HTMLElement|String)} selector root node
+     * @param {Object} opts gui parameters
+     * @returns {Object} graded structure
+     */
+    add: async function (selector, opts = {}) {
+      const { opt } = mpvar;
+      const precept = this.precept;
+
+      opts.depth ||= opt.depth;
+      opts.parse ||= precept.parse;
+      opts.selector = selector || opt.selector;
+
+      let grade = opts.grade || ("grade" in opts ? mpvar.grade : new Grade(opts));
+      if ("grade" in opts && !grade) return;
+
+      if ("grade" in opts) {
+        const om = mpos.fnVar("omni", opts.selector, { grade });
+        opts.selector = om.terms[0];
+        if (!opts.selector) return grade;
+
+        const m = mpos.fnVar("march", opts.selector, {});
+        opts.zSlot = m.root;
+        opts.depth = (opts.depth || grade.depth) + opts.zSlot;
+      } else {
+        if (mpvar.grade?.wait === Infinity) return mpvar.grade;
+
+        const om = mpos.fnVar("omni", opts.selector, { grade });
+        let element = om.terms[0];
+        if (!element || (!!grade.wait && element.isSameNode(grade.el))) return;
+
+        if (opts.custom) {
+          try {
+            const res = await Utils.load(opts.custom, { io: "src", node: element, attribute: "data" });
+            console.log("res", res);
+            if (element.contentDocument) element = element.contentDocument.body;
+          } catch (err) {
+            console.error("err:", err);
+            return;
+          }
+        }
+
+        grade.el = opts.selector = element;
+        grade.wait = Infinity;
+        await Utils.end();
+        if (mpvar.batch !== grade.batch) return grade;
+      }
+
+      // Unified 4-step pipeline for both full build and append
+      this.treeFlat(grade, opts);
+      this.treeDeep(grade, opts);
+      grade.mmFull(true);
+      this.treeSort(grade, opts);
+
       TTime.reset();
-      if (!opts.grade) mpos.step.sync(grade);
+      if (!("grade" in opts)) {
+        mpos.step.sync(grade);
+        queueMicrotask(() => {
+          const onTree = mpvar.cache.get("onCompleteTree");
+          if (onTree && grade.batch === mpvar.batch) {
+            const omni = mpos.fnVar("omni", "[data-idx]", { grade });
+            Object.values(onTree).forEach((fn) => fn(grade, omni));
+          }
+        });
+      }
       if (opt.delay) mpos.ux.reflow({ type: "delay", value: opt.delay });
 
       console.log("add grade:", grade);
@@ -2434,10 +2406,16 @@ const mpos = {
         //if (grade?.atlas) grade.atlas.dpr = mpvar.fov.dpr;
       }
 
+      // In mpos.ux.render (around line 1270):
       if (TTime.st.gate || typeof gate !== "boolean") {
-        // Compose Scene Effects
         scene.updateMatrixWorld();
-        renderer.render(scene, camera);
+
+        if (mpvar.postProcessing?.isPostProcessing) {
+          mpvar.postProcessing.render();
+        } else {
+          renderer.render(scene, camera);
+        }
+
         grade?.hasCSS3D && rendererCSS.render(scene, camera);
 
         TTime.commit();
@@ -3371,12 +3349,11 @@ const Utils = Object.freeze({
         // bad selector
         continue;
       } else if (opts.node || opts.io) {
-        // load [node, io] term(s) path from async
-        let load = {};
+        const load = {};
         ["node", "io"].forEach((o) => {
           load[o] = opts[o] instanceof Array ? opts[o][i] : opts[o];
         });
-        Utils.load(v, { node: load.node, io: load.io });
+        Utils.load(term, { node: load.node, io: load.io });
       } else {
         let idx;
         if (term instanceof Rect) {
@@ -3474,18 +3451,26 @@ const Utils = Object.freeze({
       opts.node.onerror = (e) => opts.reject(e);
       opts.node.setAttribute(opts.attribute, packet);
     } else {
-      // polling obj["key"]
-      let retry = 10;
+      const resolveTarget = () => (typeof opts.node === "string" ? (opts.mpvar?.grade || mpvar.grade)?.rects.get(opts.node) : opts.node);
+
+      const immediate = resolveTarget()?.[packet];
+      if (immediate !== undefined && immediate !== null) {
+        opts.resolve(immediate);
+        return;
+      }
+
+      const deadline = performance.now() + (opts.timeout ?? 5000);
       const poll = setInterval(() => {
-        const target = typeof opts.node === "string" ? opts.mpvar?.grade?.rects.get(opts.node) : opts.node;
-        const key = target?.[packet];
-        if (target.inPolar < 3) console.log(["OOB no", packet, "in", target?.idx].join(" "));
-        if (key || retry <= 0) {
+        const target = resolveTarget();
+        const val = target?.[packet];
+        if (val !== undefined && val !== null) {
           clearInterval(poll);
-          opts.resolve(key || retry);
+          opts.resolve(val);
+        } else if (performance.now() >= deadline) {
+          clearInterval(poll);
+          opts.reject?.(new Error(`load timeout: ${packet}`));
         }
-        retry--;
-      }, 250);
+      }, opts.interval ?? 50);
     }
   },
 
@@ -3684,10 +3669,6 @@ const Utils = Object.freeze({
           // 1. Abort template timers/listeners & run foreign unload hooks stored in mpvar.cache
           grade?.abort?.abort();
 
-          const obr = mpvar.cache.get("onBeforeRender");
-          if (obr) {
-            for (const k of Object.keys(obr)) delete obr[k];
-          }
           for (const [key, entry] of mpvar.cache) {
             if (key.startsWith("foreign_")) {
               try {
@@ -3699,7 +3680,16 @@ const Utils = Object.freeze({
             }
           }
 
-          // 2. Dispose non-DOM foreign Object3Ds (e.g. adslot cubes, custom passes) & grade.group
+          for (const phase of ["onBeforeRender", "onCompleteTree", "onCompleteLoader"]) {
+            const bucket = mpvar.cache.get(phase);
+            if (bucket) {
+              for (const k of Object.keys(bucket)) delete bucket[k];
+            }
+          }
+
+          mpvar.postProcessing?.dispose?.();
+          mpvar.postProcessing = null;
+
           const roots = [grade?.foreign, grade?.group].filter(Boolean);
           if (!roots.length && scene) roots.push(...scene.children.filter((obj) => obj.isGroup));
           for (const root of roots) {

@@ -1,15 +1,15 @@
-import { mpos, mpvar } from "./mpos.js";
+import * as MP from "./mp.js";
+
+window.MP = MP;
 
 if (import.meta.env.DEV) {
-  window.mpos = mpos;
-  window.mpvar = mpvar;
   import("./mpos_test.js");
 }
 
 //
 // Load template
 const uri = "xml_suite.html";
-mpos.fnVar("load", uri, { io: "xml", node: "main" }).then((fetch) => {
+MP.mpos.fnVar("load", uri, { io: "xml", node: "main" }).then((fetch) => {
   // Options may set Proxy (scene,camera,renderer) and config
   const options = {};
   if (uri === "xml_adslot.html") {
@@ -22,9 +22,9 @@ mpos.fnVar("load", uri, { io: "xml", node: "main" }).then((fetch) => {
   }
 
   // init with event listeners
-  mpos.init(options).then((res) => {
+  MP.mpos.init(options).then((res) => {
     // Add DOM content (and run inline scripts)
-    mpos.mod.add();
+    MP.mpos.mod.add();
   });
 });
 

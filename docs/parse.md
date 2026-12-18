@@ -87,3 +87,33 @@ A self-contained `<script>` `//_THREE_` payload compiled and managed at `precept
 - **Dynamic Append:** `mpvar.tool.load(packet, { io: "xml", node })` always calls `tool.end()` and overwrites `innerHTML`. **`{ io: "xml", node: "#slot", append: true }`** is not yet wired to incremental `mod.add(sel, { grade })`.
 - **Post-Parse Async Props:** `<script>` runs before `grade.group` meshes/atlas finish building; poll late keys (e.g., `rect.obj`) via `mpos.fnVar("load", "obj", { node: rectIdx })`.
 - **Hide HTML Without Culling 3D:** Never use `display: none`, `visibility: hidden`, or `opacity <= 0.25` (`inPolar < 3` culls the 3D object). Try `.mp-offscreen` or `rgba(,,,0.25)` or `text-indent:-99em` styling to keep layout bounds alive while hiding the DOM surface.
+
+
+
+## QOL: MP barrel, parse lifecycle hooks
+
+```js
+//_THREE_
+const { mpos, mpvar, Rect, Assets, Utils, doLoad, toRange } = MP;
+const { fov, controls, renderer, scene } = mpvar;
+
+return {
+  opts: { selector: "main", depth: 8, delay: 0.0333, pointer: true },
+
+  onCompleteTree(grade, omni) {
+    // grade.atlas.instanced and all Rects are ready immediately
+  },
+
+  onCompleteLoader(rect, obj) {
+    // Fires per .mp-loader / media asset as soon as rect.obj finishes loading
+  },
+
+  onBeforeRender() {
+    // Frame update loop
+  },
+
+  unload() {
+    // Restore camera/controls/fog (foreign children auto-dispose in Utils.end)
+  }
+};
+```

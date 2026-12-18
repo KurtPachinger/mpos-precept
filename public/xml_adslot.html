@@ -1,35 +1,25 @@
 <!-- Layout Demo: Proxy init, for ad slots -->
-
 <style>
   #adspace {
     pointer-events: none;
     z-index: 999;
     position: absolute;
-    inset: 0 0 0 0;
+    inset: 0;
     width: 100%;
     height: 100%;
   }
 
-  @keyframes mp-antigravity {
+  @keyframes antigravity {
     0%,
     100% {
-      transform: translate3d(0px, 0px, 0px) rotate(0deg);
+      transform: translate3d(0, 0, 0) rotate(0deg);
     }
     33% {
-      transform: translate3d(8px, -6px, 24px) rotate(1.5deg);
+      transform: translate3d(0.5em, -0.25em, 1em) rotate(1.5deg);
     }
     66% {
-      transform: translate3d(-7px, 5px, 38px) rotate(-1.5deg);
+      transform: translate3d(-0.25em, 0.25em, 1.5em) rotate(-1.5deg);
     }
-  }
-
-  h2.mp-swap > span {
-    z-index: -99;
-    pointer-events: none;
-    animation: 2.5s linear 0.5s 1 forwards suspense;
-  }
-  li.mp-swap {
-    z-index: 2;
   }
 
   @keyframes suspense {
@@ -42,14 +32,33 @@
     }
   }
 
+  h2.mp-swap > span {
+    z-index: -99;
+    pointer-events: none;
+    animation: 2.5s linear 0.5s 1 forwards suspense;
+  }
+
+  li.mp-swap {
+    z-index: 2;
+  }
+  .mp-swap {
+    animation: suspense 0.55s ease forwards;
+  }
+
   main {
     --c1: rgba(255, 48, 32, 1);
-    --c2: rgba(64, 48, 64, 0.25);
-    --c3: rgba(128, 48, 64, 0.5);
+    --c2: rgba(64, 48, 64, 0.35);
 
     width: 40rem;
     max-width: 100%;
     margin: 0 auto 4rem;
+    line-height: 1.2;
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
     &,
     header,
     nav,
@@ -57,99 +66,91 @@
     aside,
     footer {
       overflow: hidden;
-      overflow-y: auto;
     }
 
     h2.mp-loader {
-      animation: mp-antigravity 5.5s ease-in-out infinite;
+      animation: antigravity 6s ease-in-out infinite;
     }
     section:nth-of-type(1) h2.mp-loader {
-      animation-delay: -1.4s;
+      animation-delay: -1.5s;
     }
     section:nth-of-type(2) h2.mp-loader {
-      animation-delay: -2.9s;
+      animation-delay: -3s;
     }
     section:nth-of-type(3) h2.mp-loader {
-      animation-delay: -4.2s;
+      animation-delay: -4.5s;
     }
 
     header,
     footer {
       clear: both;
     }
-    header {
-      h2 {
-        font-size: 2.5em;
-        border-color: transparent;
-      }
-      nav ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        li {
-          min-width: 33.333%;
-          float: left;
-          line-height: 1;
-          a {
-            padding: 0.5rem 1rem;
-            display: block;
-            color: #fff;
-            &:hover {
-              background-color: rgba(64, 48, 64, 0.25);
-            }
-            text-decoration: none;
-            small {
-              color: #000;
-            }
-          }
-          &:nth-of-type(1),
-          &:nth-of-type(2),
-          &:nth-of-type(3) {
-            background-color: rgba(255, 48, 32, 1);
-          }
-        }
-      }
+    header h2 {
+      font-size: 2.5em;
+      border-color: transparent;
     }
-    article {
-      width: calc(100% - 12rem);
-      float: left;
-      section {
-        h2 {
-          font-size: 1.75em;
+    header nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      li {
+        min-width: 33.333%;
+        float: left;
+        line-height: 1;
+        background: var(--c1);
+        a {
+          padding: 0.5rem 1rem;
+          display: block;
+          color: #fff;
+          text-decoration: none;
+          &:hover {
+            background: var(--c2);
+          }
           small {
             color: #000;
           }
         }
-        &:nth-of-type(1) h2,
-        &:nth-of-type(2) h2,
-        &:nth-of-type(3) h2 {
-          color: rgba(255, 48, 32, 1);
+      }
+    }
+
+    article {
+      width: calc(100% - 12rem);
+      float: left;
+      section h2 {
+        font-size: 1.75em;
+        color: var(--c1);
+        small {
+          color: #000;
         }
       }
     }
+
     aside {
       width: 12rem;
       float: left;
       position: relative;
-      left: initial;
+      display: block;
+      left: inherit;
     }
-    footer {
-      section {
-        width: 33.333%;
-        float: left;
-      }
+
+    footer section {
+      width: 33.333%;
+      float: left;
     }
+
     aside section,
     footer section {
-      background: rgba(64, 48, 64, 0.25);
-
+      background: var(--c2);
+      border: 1px solid rgba(110, 231, 183, 0.28);
+      padding: 0.5rem;
+      min-height: 3.25rem;
+      color: #d1fae5;
       .widget {
-        font-size: 2em;
-        line-height: 1.5;
-        color: rgba(0, 0, 0, 0.5);
+        font-size: 1.75em;
+        line-height: 1.4;
+        color: rgba(167, 243, 208, 0.75);
       }
     }
-    line-height: 1;
 
     @media (orientation: portrait) {
       aside,
@@ -164,23 +165,8 @@
       }
     }
   }
-
-  @keyframes mp-swap-fade {
-    0% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0.26;
-    }
-  }
-  .mp-swap {
-    animation: mp-swap-fade 0.55s ease forwards;
-  }
-  .mp-swap > * {
-    transition: opacity 0.45s ease;
-    opacity: 0;
-  }
 </style>
+
 <canvas id="adspace" class="mp-block"></canvas>
 <header>
   <h2 class="mp-loader mp-swap">
@@ -237,652 +223,575 @@
 <template>
   <script>
     //_THREE_
-    const { fov, controls, renderer, scene } = mpvar;
-    const prevCamera = mpvar.camera;
-    const prevEnabled = controls.enabled;
-    const prevShadowEnabled = renderer?.shadowMap?.enabled ?? false;
-    const prevShadowType = renderer?.shadowMap?.type ?? THREE.PCFShadowMap;
-    const prevFog = scene.fog;
+    {
+      const { mpos, mpvar, Rect } = MP;
+      const { fov, controls, renderer, scene } = mpvar;
+      const { viewportCoordinate, uniform, time, mod, float, floor, fract, sin, step, mix, abs } = THREE.TSL ?? {};
 
-    // =========================================================================
-    // 1. HARDWARE DIRECTIONAL SHADOWS (THREE.PCFShadowMap)
-    // =========================================================================
-    if (renderer?.shadowMap) {
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.shadowMap.autoUpdate = true;
-    }
-
-    const FOV_DEG = 36;
-    const FOV_RAD = THREE.MathUtils.degToRad(FOV_DEG);
-    const persp = new THREE.PerspectiveCamera(FOV_DEG, fov.width / Math.max(1, fov.height), 10, 4000);
-    persp.layers.enableAll();
-    mpvar.camera = controls.object = persp;
-    controls.enabled = false;
-
-    scene.fog = new THREE.FogExp2(0x0a100e, 0.0003);
-
-    const ambient = new THREE.AmbientLight(0xeefbf5, 1.35);
-    const keyLight = new THREE.DirectionalLight(0xf6fffb, 2.2);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 50;
-    keyLight.shadow.camera.far = 1800;
-    keyLight.shadow.bias = -0.0006;
-    keyLight.shadow.normalBias = 0.35;
-
-    // ShadowMaterial is 100% transparent where lit and only draws dark shadows where occluded
-    const bgShadowGeo = new THREE.PlaneGeometry(1, 1);
-    const bgShadowMat = new THREE.ShadowMaterial({
-      color: 0x000000,
-      opacity: 0.55,
-      fog: false,
-    });
-    const bgShadowPlane = new THREE.Mesh(bgShadowGeo, bgShadowMat);
-    bgShadowPlane.receiveShadow = true;
-    bgShadowPlane.position.z = 0.5;
-    bgShadowPlane.renderOrder = -1;
-    bgShadowPlane.matrixAutoUpdate = false;
-
-    foreign.add(ambient, keyLight, keyLight.target, bgShadowPlane);
-
-    // =========================================================================
-    // 2. DUPLICATE INSTANCEDMESH SHADOW RECEIVER (SHADOWMATERIAL = ZERO WHITENING)
-    // =========================================================================
-    let shadowProxyInstanced = null;
-    const shadowProxyMat = new THREE.ShadowMaterial({
-      color: 0x000000,
-      opacity: 0.55,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      fog: false,
-    });
-
-    function ensureShadowProxyInstanced(instanced) {
-      if (!instanced || shadowProxyInstanced) return;
-      shadowProxyInstanced = new THREE.InstancedMesh(instanced.geometry, shadowProxyMat, instanced.instanceMatrix.count);
-      shadowProxyInstanced.castShadow = true;
-      shadowProxyInstanced.receiveShadow = true;
-      shadowProxyInstanced.frustumCulled = false;
-      shadowProxyInstanced.renderOrder = 2;
-      shadowProxyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      foreign.add(shadowProxyInstanced);
-    }
-
-    // =========================================================================
-    // 3. POINTER & INTERACTION STATE
-    // =========================================================================
-    const pointer = new THREE.Vector2(-9999, -9999);
-    const pointerNorm = new THREE.Vector2(0, 0);
-    let retractPulse = 0;
-
-    window.addEventListener(
-      "pointermove",
-      (e) => {
-        pointer.x = e.clientX;
-        pointer.y = -e.clientY;
-        pointerNorm.x = (e.clientX / Math.max(1, fov.width)) * 2 - 1;
-        pointerNorm.y = -(e.clientY / Math.max(1, fov.height)) * 2 + 1;
-      },
-      { passive: true, signal },
-    );
-
-    window.addEventListener(
-      "pointerdown",
-      () => {
-        retractPulse = 1.0;
-      },
-      { passive: true, signal },
-    );
-
-    // =========================================================================
-    // 4. SHINY MINT-EMERALD TETRAHEDRON + MATRIX RAIN STARFIELD
-    // =========================================================================
-    const largeTetraGeo = new THREE.TetrahedronGeometry(240, 0);
-    const largeTetraMat = new THREE.MeshStandardMaterial({
-      color: 0x34d399,
-      emissive: 0x059669,
-      emissiveIntensity: 0.42,
-      roughness: 0.22,
-      metalness: 0.65,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.44,
-      depthWrite: false,
-      fog: false,
-    });
-    const largeTetraMesh = new THREE.Mesh(largeTetraGeo, largeTetraMat);
-
-    const largeTetraWireGeo = new THREE.EdgesGeometry(largeTetraGeo);
-    const largeTetraWireMat = new THREE.LineBasicMaterial({
-      color: 0xa7f3d0,
-      transparent: true,
-      opacity: 0.9,
-      fog: false,
-    });
-    const largeTetraWire = new THREE.LineSegments(largeTetraWireGeo, largeTetraWireMat);
-    largeTetraMesh.add(largeTetraWire);
-    largeTetraMesh.renderOrder = -2;
-    largeTetraMesh.matrixAutoUpdate = false;
-    foreign.add(largeTetraMesh);
-
-    const RAIN_COUNT = 160;
-    const rainPos = new Float32Array(RAIN_COUNT * 3);
-    const rainSpeeds = new Float32Array(RAIN_COUNT);
-    for (let i = 0; i < RAIN_COUNT; i++) {
-      rainPos.set(Float32Array.of(Math.floor((Math.random() - 0.5) * 90) * 22, -Math.random() * 1400, -120 - Math.random() * 120), i * 3);
-      rainSpeeds.set(Float32Array.of(45 + Math.random() * 55), i);
-    }
-    const rainGeo = new THREE.BufferGeometry();
-    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
-    const rainMat = new THREE.PointsMaterial({
-      color: 0x6ee7b7,
-      size: 3.5,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-      fog: false,
-    });
-    const rainPoints = new THREE.Points(rainGeo, rainMat);
-    rainPoints.renderOrder = -2;
-    rainPoints.matrixAutoUpdate = false;
-    foreign.add(rainPoints);
-
-    // =========================================================================
-    // 5. GROUNDED VERLET SPINES (REAL HARDWARE SHADOW CASTERS)
-    // =========================================================================
-    const CHAIN_NODES = 6;
-    const MAX_SPINE_NODES = 720;
-    const _hslTmp = { h: 0, s: 0, l: 0 };
-
-    function parseCssRgb(str) {
-      if (!str || str === "transparent" || str === "rgba(0, 0, 0, 0)") return null;
-      const m = str.match(/[\d.]+/g);
-      if (!m || m.length < 3) return null;
-      const r = Number(m.at(0)) / 255;
-      const g = Number(m.at(1)) / 255;
-      const b = Number(m.at(2)) / 255;
-      if (r > 0.92 && g > 0.92 && b > 0.92) return null;
-      return new THREE.Color(r, g, b);
-    }
-
-    function enrichSampledColor(col) {
-      col.getHSL(_hslTmp);
-      col.setHSL(_hslTmp.h, Math.min(1.0, Math.max(0.35, _hslTmp.s * 1.3)), THREE.MathUtils.clamp(_hslTmp.l, 0.28, 0.65));
-      return col;
-    }
-
-    function sampleSurfaceTufts(rect, grade, seed) {
-      const tufts = new Array();
-      const ctx = grade?.atlas?.ctx;
-      const uv = rect?.uv;
-      const mm = uv?.mip ? grade.atlas.uv[uv.mip] : null;
-
-      const st = window.getComputedStyle(rect.el);
-      const fallbackSurface = parseCssRgb(st.backgroundColor) || parseCssRgb(st.borderTopColor) || parseCssRgb(st.color) || new THREE.Color(0.16, 0.72, 0.52);
-
-      let bestSample = null;
-      if (ctx && uv && mm && uv.w > 0 && mm.map >= 8) {
-        try {
-          const patch = 8;
-          const img = ctx.getImageData(uv.x, uv.y, mm.map, mm.map);
-          const data = img.data;
-          const stepX = mm.map / patch;
-          const stepY = mm.map / patch;
-          let bestScore = -1;
-
-          for (let gy = 1; gy < patch - 1; gy++) {
-            for (let gx = 1; gx < patch - 1; gx++) {
-              const px = Math.min(mm.map - 1, (gx * stepX) | 0);
-              const py = Math.min(mm.map - 1, (gy * stepY) | 0);
-              const idx = (py * mm.map + px) * 4;
-              if (data[idx + 3] < 80) continue;
-
-              const r = data[idx] / 255;
-              const g = data[idx + 1] / 255;
-              const b = data[idx + 2] / 255;
-              const lum = r * 0.299 + g * 0.587 + b * 0.114;
-              if (lum > 0.9) continue;
-
-              const pxR = Math.min(mm.map - 1, ((gx + 1) * stepX) | 0);
-              const idxR = (py * mm.map + pxR) * 4;
-              const edgeScore = Math.abs(data[idx] - data[idxR]) + Math.abs(data[idx + 1] - data[idxR + 1]) + Math.abs(data[idx + 2] - data[idxR + 2]) + (1.0 - lum) * 90;
-
-              if (edgeScore > bestScore) {
-                bestScore = edgeScore;
-                bestSample = {
-                  lx: gx / patch - 0.5,
-                  ly: 0.5 - gy / patch,
-                  color: new THREE.Color(r, g, b),
-                };
-              }
-            }
-          }
-        } catch (_) {}
-      }
-
-      const center = bestSample || {
-        lx: Math.cos(seed * 6.28) * 0.34,
-        ly: Math.sin(seed * 6.28) * 0.3,
-        color: fallbackSurface,
+      const prev = {
+        camera: mpvar.camera,
+        enabled: controls.enabled,
+        fog: scene.fog,
+        shadowEnabled: renderer?.shadowMap?.enabled ?? false,
+        shadowType: renderer?.shadowMap?.type ?? THREE.PCFShadowMap,
       };
 
-      for (let h = 0; h < 2; h++) {
-        const jitterAngle = seed * 19.0 + h * 2.15;
-        const jitterRad = 0.03 + h * 0.04;
-        const lx = THREE.MathUtils.clamp(center.lx + Math.cos(jitterAngle) * jitterRad, -0.47, 0.47);
-        const ly = THREE.MathUtils.clamp(center.ly + Math.sin(jitterAngle) * jitterRad, -0.46, 0.46);
+      // 1. Camera, Distance Fog, Concave Depth Dome & Hardware Shadows
+      if (renderer?.shadowMap) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        renderer.shadowMap.autoUpdate = true;
+      }
+      const FOV_DEG = 36;
+      const persp = new THREE.PerspectiveCamera(FOV_DEG, fov.width / Math.max(1, fov.height), 10, 5000);
+      persp.layers.enableAll();
+      mpvar.camera = controls.object = persp;
+      controls.enabled = false;
+      scene.fog = new THREE.FogExp2(0x001020, 0.0005);
 
-        const strandColor = enrichSampledColor(center.color.clone()).multiplyScalar(0.92 + h * 0.14);
-        const growDir = new THREE.Vector3(lx * 0.85 + Math.cos(jitterAngle) * 0.25, ly * 0.75 - 0.45, 0.72).normalize();
+      const depthDome = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2400, 2),
+        new THREE.MeshStandardMaterial({
+          color: 0x082010,
+          roughness: 0.5,
+          metalness: 0.5,
+          flatShading: true,
+          side: THREE.BackSide,
+          fog: true,
+        }),
+      );
+      depthDome.renderOrder = -3;
+      depthDome.matrixAutoUpdate = false;
 
-        tufts.push({
-          rootX: lx,
-          rootY: ly,
-          gx: growDir.x,
-          gy: growDir.y,
-          gz: growDir.z,
+      const keyLight = new THREE.DirectionalLight(0xf6fffb, 2.2);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 50;
+      keyLight.shadow.camera.far = 1800;
+      keyLight.shadow.bias = -0.0006;
+      keyLight.shadow.normalBias = 0.35;
 
-          pos: new Float32Array(CHAIN_NODES * 3),
-          prev: new Float32Array(CHAIN_NODES * 3),
-          color: strandColor,
-          baseSegLen: 5.8 + h * 1.4,
-          baseSize: 5.4 + h * 1.2,
-          initialized: false,
-        });
-      }
-      return tufts;
-    }
-    const spineLinkGeo = new THREE.ConeGeometry(1, 1, 3, 1, false);
-    spineLinkGeo.rotateX(Math.PI);
-    const spineLinkMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.55,
-      metalness: 0.1,
-      flatShading: true,
-    });
-    const spineInstanced = new THREE.InstancedMesh(spineLinkGeo, spineLinkMat, MAX_SPINE_NODES);
-    spineInstanced.setColorAt(0, new THREE.Color(0.2, 0.8, 0.55));
-    spineInstanced.castShadow = true;
-    spineInstanced.receiveShadow = true;
-    spineInstanced.renderOrder = 3;
-    spineInstanced.frustumCulled = false;
-    spineInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    foreign.add(spineInstanced);
-    // =========================================================================
-    // 6. SHARED CARD GEOMETRY & CONTENT ARCHETYPE BINDING
-    // =========================================================================
-    const sharedUnitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
-    const sharedBoxEdgesGeo = new THREE.EdgesGeometry(sharedUnitBoxGeo);
-    let items = new Array();
-    let boundGradeBatch = -1;
-    const _mat4 = new THREE.Matrix4();
-    const _pos = new THREE.Vector3();
-    const _quat = new THREE.Quaternion();
-    const _scale = new THREE.Vector3();
-    const _euler = new THREE.Euler();
-    const _tangent = new THREE.Vector3();
-    const _down = new THREE.Vector3(0, -1, 0);
-    function classifyElement(rect, index) {
-      const el = rect.el;
-      const isLoader = rect.minor === "loader" || el.classList.contains("mp-loader");
-      const isWidget = el.classList.contains("widget") || Boolean(el.closest("aside, footer"));
-      const isArticle = el.tagName === "ARTICLE" || el.tagName === "SECTION";
-      if (isLoader) {
-        return { isLoader: true, archetype: "header", restZ: 74, stiffness: 11.0, damping: 0.89, foldBias: 0.03, glowColor: 0x6ee7b7 };
-      }
-      if (isArticle) {
-        return { isLoader: false, archetype: "article", restZ: 36 + (index % 2) * 8, stiffness: 13.5, damping: 0.87, foldBias: 0.06, glowColor: 0x10b981 };
-      }
-      if (isWidget) {
-        return { isLoader: false, archetype: "widget", restZ: 46 + (index % 2) * 9, stiffness: 18.0, damping: 0.85, foldBias: -0.09, glowColor: 0x34d399 };
-      }
-      return { isLoader: false, archetype: "card", restZ: 42 + (index % 3) * 6, stiffness: 15.0, damping: 0.86, foldBias: 0.07, glowColor: 0x34d399 };
-    }
-    function ensureItemsBound() {
-      const grade = mpvar.grade;
-      if (!grade || !grade.rects || grade.rects.size === 0 || boundGradeBatch === grade.batch) return;
-      boundGradeBatch = grade.batch;
-      if (grade.atlas?.instanced) {
-        ensureShadowProxyInstanced(grade.atlas.instanced);
-      }
-      const omni = mpos.fnVar("omni", "[data-idx]", { grade });
-      const candidateRects = Object.values(omni.rects || {}).filter((r) => {
-        if (!r || !r.el || r.fix) return false;
-        if (r.el.closest("header, nav")) return false;
-        if (r.el.matches("main, body, html, #mp, nav, header, ul")) return false;
-        const b = r.el.getBoundingClientRect();
-        if (b.height > fov.height * 0.82 && b.width > fov.width * 0.75) return false;
-        return b.width >= 20 && b.height >= 12;
+      const bgShadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55, fog: false }));
+      bgShadowPlane.receiveShadow = true;
+      bgShadowPlane.renderOrder = -1;
+      bgShadowPlane.matrixAutoUpdate = false;
+      foreign.add(new THREE.AmbientLight(0xeefbf5, 1.35), keyLight, keyLight.target, depthDome, bgShadowPlane);
+
+      // 2. Pointer State
+      const pointer = new THREE.Vector2(-9999, -9999);
+      const pointerNorm = new THREE.Vector2();
+      let retractPulse = 0;
+
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          pointer.set(e.clientX, -e.clientY);
+          pointerNorm.set((e.clientX / Math.max(1, fov.width)) * 2 - 1, -(e.clientY / Math.max(1, fov.height)) * 2 + 1);
+        },
+        { passive: true, signal },
+      );
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          retractPulse = 1.0;
+        },
+        { passive: true, signal },
+      );
+
+      // 3. Icy Metallic Tetrahedron (Slow ~15.5s Binary Vertical Band Mask Sweep)
+      const tetraGeo = new THREE.TetrahedronGeometry(240, 0);
+      const tetraMat = new THREE.MeshStandardNodeMaterial({
+        color: 0x34d399,
+        emissive: 0x059669,
+        emissiveIntensity: 0.42,
+        roughness: 0.22,
+        metalness: 0.65,
+        flatShading: true,
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+        fog: true,
       });
-      items = candidateRects.map((rect, i) => {
-        const spec = classifyElement(rect, i);
-        const seed = (i * 0.61803398875) % 1;
-        const glowMat = new THREE.LineBasicMaterial({
-          color: spec.glowColor,
-          transparent: true,
-          opacity: spec.isLoader ? 0.42 : 0.24,
-        });
-        const glowLines = new THREE.LineSegments(sharedBoxEdgesGeo, glowMat);
-        glowLines.matrixAutoUpdate = false;
-        foreign.add(glowLines);
-        return {
-          idx: rect.idx,
-          rect,
-          ...spec,
-          glowLines,
-          glowMat,
-          hairs: null,
-          hairsSampledFromPaint: false,
-          blend: 0,
-          seed,
-          posOffset: new THREE.Vector3(),
-          vel: new THREE.Vector3(),
-          foldPitch: 0,
-          foldVel: 0,
-          rollZ: 0,
-          rollVel: 0,
+
+      const uViewH = uniform ? uniform(fov.height || 800) : null;
+      if (viewportCoordinate && time && uViewH) {
+        // Slower 2.8s top-to-bottom sweep every 15.5s; binary vertical opacity mask (no white sheen)
+        const sy = viewportCoordinate.y;
+        const cycle = mod(time, float(15.5));
+        const activeWindow = step(float(12.7), cycle);
+        const sweepT = cycle.sub(12.7).div(2.8);
+        const sweepY = sweepT.mul(uViewH);
+
+        // 1 wide primary band + 1 medium trailing band + 3 thin screen-space slice bands
+        const wideBand = step(abs(sy.sub(sweepY)), float(48.0));
+        const medBand = step(abs(sy.sub(sweepY.sub(115.0))), float(18.0));
+        const sliceBandA = step(abs(sy.sub(sweepY.add(75.0))), float(5.0));
+        const sliceBandB = step(abs(sy.sub(sweepY.sub(58.0))), float(4.0));
+        const sliceBandC = step(abs(sy.sub(sweepY.sub(165.0))), float(6.0));
+        const bandMask = wideBand.max(medBand).max(sliceBandA).max(sliceBandB).max(sliceBandC).mul(activeWindow);
+
+        // Binary cutout mask: punches clean horizontal bands out of the Tetrahedron alpha
+        tetraMat.opacityNode = mix(float(0.52), float(0.04), bandMask);
+      }
+
+      const tetraMesh = new THREE.Mesh(tetraGeo, tetraMat);
+      tetraMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(tetraGeo), new THREE.LineBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.9, fog: true })));
+      tetraMesh.renderOrder = -2;
+      tetraMesh.matrixAutoUpdate = false;
+
+      // 4. Opaque Velocity-Stretched InstancedMesh Rain Quads (Subtle Fluid Drift + Brownian Grouping)
+      const RAIN_COUNT = 220;
+      const rainGeo = new THREE.PlaneGeometry(1.8, 1.0);
+      const rainMat = new THREE.MeshBasicMaterial({
+        color: 0x289672,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
+      const rainInstanced = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
+      rainInstanced.frustumCulled = false;
+      rainInstanced.renderOrder = -2;
+      rainInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const rainData = new Float32Array(RAIN_COUNT * 4); // [x, y, z, speed]
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const i4 = i * 4;
+        const cluster = Math.sin(i * 0.37) * 320 + (Math.random() - 0.5) * 960;
+        rainData[i4] = Math.round(cluster / 20) * 20;
+        rainData[i4 + 1] = 100 - Math.random() * 1400;
+        rainData[i4 + 2] = -60 - Math.random() * 1100;
+
+        rainData[i4 + 3] = 170 + Math.random() * 240;
+      }
+      foreign.add(tetraMesh, rainInstanced);
+      // 5. CDN Dynamic Import: Rapier3D v0.21.0 Articulated Rope Chains
+      const CHAIN_NODES = 8;
+      const MAX_SPINES = 640;
+      const spineGeo = new THREE.OctahedronGeometry().rotateX(Math.PI);
+      const spineInstanced = new THREE.InstancedMesh(spineGeo, new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.5, metalness: 0.25 }), MAX_SPINES);
+      spineInstanced.setColorAt(0, new THREE.Color(0x34d399));
+      spineInstanced.castShadow = spineInstanced.receiveShadow = true;
+      spineInstanced.frustumCulled = false;
+      spineInstanced.renderOrder = 3;
+      spineInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      foreign.add(spineInstanced);
+      let rapier = null;
+      const RAPIER_CDN = "https:/" + "/cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm";
+      import(/* @vite-ignore */ RAPIER_CDN)
+        .then(async (mod) => {
+          if (signal.aborted) return;
+          const RAPIER = mod.default;
+          await RAPIER.init();
+          rapier = {
+            RAPIER,
+            world: new RAPIER.World({ x: 0.0, y: -58.0, z: 0.0 }),
+            ropes: new Set(),
+          };
+        })
+        .catch((err) => console.warn("Rapier3D load failed:", err));
+      function buildRapierRope(st, ax, ay, az) {
+        if (!rapier || st.rope) return;
+        const { RAPIER, world, ropes } = rapier;
+        const anchor = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ax, ay, az));
+        const bodies = [anchor];
+        const joints = [];
+        const ropeGroups = (0x0002 << 16) | 0x0002;
+        for (let k = 1; k < CHAIN_NODES; k++) {
+          const px = ax + st.gx * k * st.segLen;
+          const py = ay + st.gy * k * st.segLen;
+          const pz = az + st.gz * k * st.segLen;
+          const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(px, py, pz).setLinearDamping(3.0).setAngularDamping(2.0));
+          const colDesc = RAPIER.ColliderDesc.ball(st.size * 0.45)
+            .setDensity(0.5)
+            .setCollisionGroups(ropeGroups);
+          world.createCollider(colDesc, body);
+          const jointData = RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: -st.gx * st.segLen, y: -st.gy * st.segLen, z: -st.gz * st.segLen });
+          const joint = world.createImpulseJoint(jointData, bodies[k - 1], body, true);
+          bodies.push(body);
+          joints.push(joint);
+        }
+        st.rope = { anchor, bodies, joints };
+        ropes.add(st.rope);
+      }
+      function removeRapierRope(st) {
+        if (!rapier || !st.rope) return;
+        for (const j of st.rope.joints) rapier.world.removeImpulseJoint(j, true);
+        for (const b of st.rope.bodies) rapier.world.removeRigidBody(b);
+        rapier.ropes.delete(st.rope);
+        st.rope = null;
+      }
+      const _hsl = { h: 0, s: 0, l: 0 };
+      function sampleSurfaceTufts(rect, grade, seed) {
+        const st = window.getComputedStyle(rect.el);
+        const parseRgb = (s) => {
+          const m = s && s !== "transparent" && s !== "rgba(0, 0, 0, 0)" ? s.match(/[\d.]+/g) : null;
+          if (!m || m.length < 3) return null;
+          const [r, g, b] = [Number(m[0]) / 255, Number(m[1]) / 255, Number(m[2]) / 255];
+          return r > 0.92 && g > 0.92 && b > 0.92 ? null : new THREE.Color(r, g, b);
         };
-      });
-    }
-    // =========================================================================
-    // 7. MAIN RENDER LOOP & CLEAN TEARDOWN
-    // =========================================================================
-    let lastW = 0;
-    let lastH = 0;
-    let lastTime = performance.now() * 0.001;
-    const startTime = lastTime;
-    return {
-      opts: { selector: "main", depth: 8, delay: 0.0333, pointer: true },
-      onBeforeRender() {
-        ensureItemsBound();
-        const now = performance.now() * 0.001;
-        const dt = Math.min(0.05, now - lastTime);
-        lastTime = now;
-        const elapsed = now - startTime;
-        retractPulse = Math.max(0, retractPulse - dt * 1.4);
-        const cx = fov.width * 0.5;
-        const cy = -fov.height * 0.5;
-        const camZ = (fov.height * 0.5) / Math.tan(FOV_RAD * 0.5);
-        if (fov.width !== lastW || fov.height !== lastH) {
-          lastW = fov.width;
-          lastH = fov.height;
-          persp.aspect = lastW / Math.max(1, lastH);
-          persp.updateProjectionMatrix();
-          persp.position.set(cx, cy, camZ);
-          controls.target.set(cx, cy, 0);
-          persp.lookAt(controls.target);
-          keyLight.position.set(cx - 260, cy + 340, 480);
-          keyLight.target.position.set(cx, cy, 0);
-          keyLight.updateMatrixWorld(true);
-          keyLight.target.updateMatrixWorld(true);
-          const span = Math.max(lastW, lastH) * 0.95;
-          keyLight.shadow.camera.left = -span;
-          keyLight.shadow.camera.right = span;
-          keyLight.shadow.camera.top = span;
-          keyLight.shadow.camera.bottom = -span;
-          keyLight.shadow.camera.updateProjectionMatrix();
-          keyLight.shadow.camera.updateMatrixWorld(true);
-          if (keyLight.shadow.updateMatrices) {
-            keyLight.shadow.updateMatrices(keyLight);
-          }
-          bgShadowPlane.position.set(cx, cy, 0.5);
-          bgShadowPlane.scale.set(lastW * 3, lastH * 3, 1);
-          bgShadowPlane.updateMatrix();
-        }
-        largeTetraMesh.position.set(cx - pointerNorm.x * 16, cy - pointerNorm.y * 12, -180);
-        largeTetraMesh.rotation.set(elapsed * 0.27, elapsed * 0.42, Math.sin(elapsed * 0.2) * 0.22);
-        largeTetraMesh.updateMatrix();
-        const rainAttr = rainGeo.attributes.position;
-        const rArr = rainAttr.array;
-        for (let p = 0; p < RAIN_COUNT; p++) {
-          const i3 = p * 3;
-          let y = rArr[i3 + 1] - rainSpeeds[p] * dt;
-          if (y < -lastH - 80) {
-            y = 80;
-            rArr.set(Float32Array.of(Math.floor((Math.random() - 0.5) * 90) * 22), i3);
-          }
-          rArr.set(Float32Array.of(y), i3 + 1);
-        }
-        rainAttr.needsUpdate = true;
-        rainPoints.position.set(cx - pointerNorm.x * 24, -pointerNorm.y * 24, 0);
-        rainPoints.updateMatrix();
-        const grade = mpvar.grade;
-        const instanced = grade?.atlas?.instanced;
-        const liveAtlasIndex = new Map();
-        if (grade?.rects) {
-          let count = 0;
-          for (const [idx, r] of grade.rects) {
-            if (!r || r.state & 16 || !r.major) continue;
-            if (r.major === "atlas") liveAtlasIndex.set(idx, count++);
-          }
-        }
-        const px = pointer.x > -9000 ? pointer.x : cx;
-        const py = pointer.y > -9000 ? pointer.y : cy;
-        let touchedInstanced = false;
-        let spineCursor = 0;
-        const lengthScale = 1.0 - retractPulse * 0.6;
-        for (let i = 0; i < items.length; i++) {
-          const item = items.at(i);
-          const rect = grade?.rects.get(item.idx) || item.rect;
-          if (!rect?.el) continue;
-          const instIdx = liveAtlasIndex.get(item.idx.toString());
-          const isPainted = (rect.state & 4) !== 0;
-          if (!item.isLoader && (!item.hairs || (isPainted && !item.hairsSampledFromPaint))) {
-            item.hairs = sampleSurfaceTufts(rect, grade, item.seed);
-            item.hairsSampledFromPaint = isPainted;
-          }
-          item.blend += (1.0 - item.blend) * Math.min(1, dt * 3.0);
-          const b = rect.el.getBoundingClientRect();
-          const w = Math.max(1, b.width);
-          const h = Math.max(1, b.height);
-          const baseX = b.left + w * 0.5;
-          const baseY = -(b.top + h * 0.5);
-          const dx = baseX + item.posOffset.x - px;
-          const dy = baseY + item.posOffset.y - py;
-          const dist = Math.hypot(dx, dy);
-          const radius = Math.max(w, h) * 0.9 + 105;
-          const hover = Math.max(0, 1 - dist / radius);
-          const poiseZ = item.archetype === "header" ? Math.sin(elapsed * 1.1 + item.seed * 6.28) * 6 : Math.sin(elapsed * 0.9 + item.seed * 6.28) * 4;
-          const targetZ = (item.restZ + poiseZ) * item.blend;
-          item.vel.x += -item.posOffset.x * item.stiffness * dt;
-          item.vel.y += -item.posOffset.y * item.stiffness * dt;
-          item.vel.z += (targetZ - item.posOffset.z) * item.stiffness * dt;
-          if (hover > 0 && dist > 1) {
-            const repulse = hover * 350 * dt;
-            item.vel.x += (dx / dist) * repulse * 0.55;
-            item.vel.y += (dy / dist) * repulse * 0.55;
-            item.vel.z += hover * 270 * dt;
-            item.foldVel += (dy / radius) * hover * 11.0 * dt;
-            item.rollVel += -(dx / radius) * hover * 3.2 * dt;
-          }
-          item.vel.multiplyScalar(item.damping);
-          item.posOffset.addScaledVector(item.vel, dt);
-          const restingFold = item.foldBias * item.blend * (0.6 + 0.4 * Math.sin(elapsed * 0.8 + item.seed * 6.28));
-          item.foldVel += (restingFold - item.foldPitch) * item.stiffness * dt;
-          item.foldVel *= item.damping;
-          item.foldPitch += item.foldVel * dt;
-          item.rollVel += -item.rollZ * 16.0 * dt;
-          item.rollVel *= 0.85;
-          item.rollZ += item.rollVel * dt;
-          const rx = THREE.MathUtils.clamp(item.foldPitch, -0.4, 0.4);
-          const rz = THREE.MathUtils.clamp(item.rollZ, -0.18, 0.18);
-          const thickness = Math.max(mpvar.fov.z, 14 * item.blend);
-          const minForwardZ = 26 * item.blend + h * 0.5 * Math.abs(Math.sin(rx)) + thickness * 0.5;
-          const safeZ = Math.max(item.posOffset.z, minForwardZ);
-          const cardX = baseX + item.posOffset.x;
-          const cardY = baseY + item.posOffset.y;
-          item.glowLines.position.set(cardX, cardY, safeZ);
-          item.glowLines.rotation.set(rx, 0, rz);
-          item.glowLines.scale.set(w + 2, h + 2, thickness + 1);
-          item.glowMat.opacity = (item.isLoader ? 0.42 : 0.22) + hover * 0.32;
-          item.glowLines.updateMatrix();
-          if (item.isLoader) {
-            const cvObj = rect.obj || grade?.group?.getObjectByName(rect.idx);
-            if (cvObj) {
-              cvObj.visible = true;
-              cvObj.castShadow = true;
-              cvObj.receiveShadow = true;
-              cvObj.layers.enableAll();
-              cvObj.position.set(cardX, cardY, Math.max(48, safeZ + 14));
-              cvObj.rotation.set(rx * 0.45, 0, rz * 0.45);
-              cvObj.updateMatrix();
-              cvObj.updateMatrixWorld(true);
+        let lx = Math.cos(seed * 6.28) * 0.34,
+          ly = Math.sin(seed * 6.28) * 0.3;
+        const baseCol = parseRgb(st.backgroundColor) || parseRgb(st.borderTopColor) || parseRgb(st.color) || new THREE.Color(0.16, 0.72, 0.52);
+        const uv = rect.uv,
+          mm = uv?.mip ? grade?.atlas?.uv[uv.mip] : null;
+        if (grade?.atlas?.ctx && uv?.w > 0 && mm?.map >= 8) {
+          try {
+            const { data } = grade.atlas.ctx.getImageData(uv.x, uv.y, mm.map, mm.map);
+            let best = -1;
+            for (let gy = 1; gy < 7; gy++) {
+              for (let gx = 1; gx < 7; gx++) {
+                const px = Math.min(mm.map - 1, ((gx * mm.map) / 8) | 0);
+                const py = Math.min(mm.map - 1, ((gy * mm.map) / 8) | 0);
+                const i = (py * mm.map + px) * 4;
+                const [r, g, b, a] = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, data[i + 3]];
+                const lum = r * 0.299 + g * 0.587 + b * 0.114;
+                if (a < 80 || lum > 0.9) continue;
+                const score = (1 - lum) * 90 + Math.abs(data[i] - data[i + 4]);
+                if (score > best) {
+                  best = score;
+                  lx = gx / 8 - 0.5;
+                  ly = 0.5 - gy / 8;
+                  baseCol.setRGB(r, g, b);
+                }
+              }
             }
-          } else if (instanced && instIdx !== undefined && instIdx < instanced.count) {
-            _pos.set(cardX, cardY, safeZ);
-            _euler.set(rx, 0, rz);
-            _quat.setFromEuler(_euler);
-            _scale.set(w, h, thickness);
-            _mat4.compose(_pos, _quat, _scale);
-            instanced.setMatrixAt(instIdx, _mat4);
-            touchedInstanced = true;
-            if (item.hairs && item.blend > 0.35) {
-              const cosRx = Math.cos(rx);
-              const sinRx = Math.sin(rx);
-              const cosRz = Math.cos(rz);
-              const sinRz = Math.sin(rz);
-              for (let s = 0; s < item.hairs.length; s++) {
-                const st = item.hairs.at(s);
-                const segLen = st.baseSegLen * lengthScale;
-                const lx = st.rootX * w;
-                const ly = st.rootY * h;
-                const lz = 0.5 * thickness;
-                const y1 = ly * cosRx - lz * sinRx;
-                const z1 = ly * sinRx + lz * cosRx;
-                const ax = cardX + (lx * cosRz - y1 * sinRz);
-                const ay = cardY + (lx * sinRz + y1 * cosRz);
-                const az = safeZ + z1;
-                const pos = st.pos;
-                const prev = st.prev;
-                if (!st.initialized) {
-                  st.initialized = true;
-                  for (let k = 0; k < CHAIN_NODES; k++) {
-                    const k3 = k * 3;
-                    const px0 = ax + st.gx * k * segLen;
-                    const py0 = ay + st.gy * k * segLen;
-                    const pz0 = az + st.gz * k * segLen;
-                    pos.set(Float32Array.of(px0, py0, pz0), k3);
-                    prev.set(Float32Array.of(px0, py0, pz0), k3);
-                  }
-                }
-                pos.set(Float32Array.of(ax, ay, az), 0);
-                const breezeWave = Math.sin(elapsed * 1.15 + ax * 0.0045 + ay * 0.0035);
-                const breezeX = (6.5 + breezeWave * 5.5) * dt;
-                const breezeY = Math.cos(elapsed * 0.95 + ax * 0.003) * 2.5 * dt;
-                for (let k = 1; k < CHAIN_NODES; k++) {
-                  const k3 = k * 3;
-                  const x = pos[k3];
-                  const y = pos[k3 + 1];
-                  const z = pos[k3 + 2];
-                  const vx = (x - prev[k3]) * 0.81;
-                  const vy = (y - prev[k3 + 1]) * 0.81;
-                  const vz = (z - prev[k3 + 2]) * 0.81;
-                  prev.set(Float32Array.of(x, y, z), k3);
-                  const tipFlex = k / (CHAIN_NODES - 1);
-                  let nx = x + vx + st.gx * 24 * dt + breezeX * tipFlex;
-                  let ny = y + vy + (st.gy * 24 - 26) * dt + breezeY * tipFlex;
-                  let nz = z + vz + st.gz * 20 * dt;
-                  if (pointer.x > -9000) {
-                    const pdx = nx - pointer.x;
-                    const pdy = ny - pointer.y;
-                    const pd = Math.hypot(pdx, pdy);
-                    if (pd < 160 && pd > 1) {
-                      const repulse = (1 - pd / 160) * 250 * dt;
-                      nx += (pdx / pd) * repulse;
-                      ny += (pdy / pd) * repulse;
-                      nz += repulse * 0.45;
+          } catch (_) {}
+        }
+        baseCol.getHSL(_hsl);
+        baseCol.setHSL(_hsl.h, THREE.MathUtils.clamp(_hsl.s * 1.3, 0.35, 1), THREE.MathUtils.clamp(_hsl.l, 0.32, 0.65));
+        const tufts = [];
+        for (let h = 0; h < 2; h++) {
+          const ang = seed * 19 + h * 2.15,
+            rad = 0.03 + h * 0.04;
+          const rx = THREE.MathUtils.clamp(lx + Math.cos(ang) * rad, -0.47, 0.47);
+          const ry = THREE.MathUtils.clamp(ly + Math.sin(ang) * rad, -0.46, 0.46);
+          const dir = new THREE.Vector3(rx * 0.85 + Math.cos(ang) * 0.25, ry * 0.75 - 0.45, 0.72).normalize();
+          tufts.push({
+            rx,
+            ry,
+            gx: dir.x,
+            gy: dir.y,
+            gz: dir.z,
+            pos: new Float32Array(CHAIN_NODES * 3),
+            color: baseCol.clone().multiplyScalar(0.92 + h * 0.14),
+            segLen: 6.2 + h * 1.4,
+            size: 5.4 + h * 1.2,
+            rope: null,
+          });
+        }
+        return tufts;
+      }
+      // 6. Event-Driven Tree & Loader Binding
+      const boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+      const shadowProxyMat = new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
+      const ARCHETYPES = {
+        header: { restZ: 74, stiff: 11.0, damp: 0.89, fold: 0.03, col: 0x6ee7b7, op: 0.42 },
+        article: { restZ: 36, stiff: 13.5, damp: 0.87, fold: 0.06, col: 0x10b981, op: 0.24 },
+        widget: { restZ: 54, stiff: 18.0, damp: 0.85, fold: -0.09, col: 0x34d399, op: 0.24 },
+        card: { restZ: 44, stiff: 15.0, damp: 0.86, fold: 0.07, col: 0x34d399, op: 0.24 },
+      };
+      let shadowProxy = null;
+      let items = [];
+      function configureLoaderObj(obj) {
+        if (!obj) return;
+        obj.visible = obj.castShadow = obj.receiveShadow = true;
+        obj.layers.enableAll();
+      }
+      function bindTree(grade, omni) {
+        if (!grade?.rects?.size) return;
+        const inst = grade.atlas?.instanced;
+        if (inst && !shadowProxy) {
+          shadowProxy = new THREE.InstancedMesh(inst.geometry, shadowProxyMat, inst.instanceMatrix.count);
+          shadowProxy.castShadow = shadowProxy.receiveShadow = true;
+          shadowProxy.frustumCulled = false;
+          shadowProxy.renderOrder = 2;
+          shadowProxy.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          foreign.add(shadowProxy);
+        }
+        items = Object.values(omni.rects)
+          .filter((r) => {
+            if (!r?.el || r.fix || r.el.closest("header, nav") || r.el.matches("main, body, html, #mp, nav, header, ul")) return false;
+            const b = r.bound?.width ? r.bound : r.el.getBoundingClientRect();
+            return b.width >= 20 && b.height >= 12 && !(b.height > fov.height * 0.82 && b.width > fov.width * 0.75);
+          })
+          .map((rect, i) => {
+            const isLoader = rect.minor === "loader" || rect.el.classList.contains("mp-loader");
+            const type = isLoader ? "header" : rect.el.tagName === "ARTICLE" || rect.el.tagName === "SECTION" ? "article" : rect.el.classList.contains("widget") || rect.el.closest("aside, footer") ? "widget" : "card";
+            const cfg = ARCHETYPES[type];
+            const glowMat = new THREE.LineBasicMaterial({ color: cfg.col, transparent: true, opacity: cfg.op });
+            const glowLines = new THREE.LineSegments(boxEdgesGeo, glowMat);
+            glowLines.matrixAutoUpdate = false;
+            foreign.add(glowLines);
+            if (isLoader) configureLoaderObj(rect.obj);
+            return {
+              idx: rect.idx,
+              rect,
+              isLoader,
+              type,
+              ...cfg,
+              restZ: cfg.restZ + (i % 3) * 6,
+              glowLines,
+              glowMat,
+              hairs: null,
+              painted: false,
+              blend: 0,
+              seed: (i * 0.61803398875) % 1,
+              off: new THREE.Vector3(),
+              vel: new THREE.Vector3(),
+              pitch: 0,
+              pVel: 0,
+              roll: 0,
+              rVel: 0,
+            };
+          });
+      }
+      // 7. Frame Loop & Teardown
+      const _mat4 = new THREE.Matrix4(),
+        _pos = new THREE.Vector3(),
+        _quat = new THREE.Quaternion(),
+        _idQuat = new THREE.Quaternion(),
+        _scale = new THREE.Vector3(),
+        _euler = new THREE.Euler(),
+        _tan = new THREE.Vector3(),
+        _down = new THREE.Vector3(0, -1, 0);
+      let lastW = 0,
+        lastH = 0,
+        lastTime = performance.now() * 0.001;
+      const startTime = lastTime;
+      return {
+        opts: { selector: "main", depth: 8, delay: 125, pointer: true },
+        onCompleteTree: bindTree,
+        onCompleteLoader: (_rect, obj) => configureLoaderObj(obj),
+        onBeforeRender() {
+          const grade = mpvar.grade;
+          if (!items.length && grade?.rects?.size) bindTree(grade, mpos.fnVar("omni", "[data-idx]", { grade }));
+          const now = performance.now() * 0.001;
+          const dt = Math.min(0.05, now - lastTime);
+          lastTime = now;
+          const elapsed = now - startTime;
+          retractPulse = Math.max(0, retractPulse - dt * 1.4);
+          const cx = fov.width * 0.5,
+            cy = -fov.height * 0.5;
+          if (fov.width !== lastW || fov.height !== lastH) {
+            lastW = fov.width;
+            lastH = fov.height;
+            persp.aspect = lastW / Math.max(1, lastH);
+            persp.updateProjectionMatrix();
+            persp.position.set(cx, cy, (fov.height * 0.5) / Math.tan(THREE.MathUtils.degToRad(FOV_DEG * 0.5)));
+            controls.target.set(cx, cy, 0);
+            persp.lookAt(controls.target);
+            keyLight.position.set(cx - 260, cy + 340, 480);
+            keyLight.target.position.set(cx, cy, 0);
+            const span = Math.max(lastW, lastH) * 0.95;
+            Object.assign(keyLight.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
+            keyLight.shadow.camera.updateProjectionMatrix();
+            depthDome.position.set(cx, cy, 0);
+            depthDome.updateMatrix();
+            bgShadowPlane.position.set(cx, cy, 0.5);
+            bgShadowPlane.scale.set(lastW * 3, lastH * 3, 1);
+            bgShadowPlane.updateMatrix();
+            if (uViewH) uViewH.value = lastH;
+          }
+          tetraMesh.position.set(cx - pointerNorm.x * 16, cy - pointerNorm.y * 12, -180);
+          tetraMesh.rotation.set(elapsed * 0.27, elapsed * 0.42, Math.sin(elapsed * 0.2) * 0.22);
+          tetraMesh.updateMatrix();
+          // Fluid straight rain streaks with gentle whole-instance lateral drift
+          const parX = cx - pointerNorm.x * 24;
+          const parY = -pointerNorm.y * 24;
+          for (let p = 0; p < RAIN_COUNT; p++) {
+            const i4 = p * 4;
+            const spd = rainData[i4 + 3];
+            let y = rainData[i4 + 1] - spd * dt;
+            if (y < -lastH - 120) {
+              y = 110;
+              const cluster = Math.sin(p * 0.37 + elapsed * 0.5) * 320 + (Math.random() - 0.5) * 960;
+              rainData[i4] = Math.round(cluster / 20) * 20;
+            }
+            rainData[i4 + 1] = y;
+            const sway = Math.sin(elapsed * 1.4 + p * 0.73 + y * 0.008) * 5.0;
+            _pos.set(parX + rainData[i4] + sway, parY + y, rainData[i4 + 2]);
+            _scale.set(1.0, 9.0 + spd * 0.07, 1.0);
+            _mat4.compose(_pos, _idQuat, _scale);
+            rainInstanced.setMatrixAt(p, _mat4);
+          }
+          rainInstanced.instanceMatrix.needsUpdate = true;
+          if (rapier) {
+            rapier.world.timestep = dt;
+            rapier.world.step();
+          }
+          const instanced = grade?.atlas?.instanced;
+          const atlasTargets = mpos.ux.raycast.events.atlas;
+          const idxToInstance = new Map();
+          for (let i = 0; i < atlasTargets.length; i++) if (atlasTargets[i]) idxToInstance.set(atlasTargets[i].idx, i);
+          const px = pointer.x > -9000 ? pointer.x : cx,
+            py = pointer.y > -9000 ? pointer.y : cy;
+          let touched = false,
+            cursor = 0;
+          const lenScale = 1.0 - retractPulse * 0.6;
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            const rect = grade?.rects.get(it.idx) || it.rect;
+            if (!rect?.el) continue;
+            const isPainted = (rect.state & Rect.ST_PAINTED) !== 0;
+            if (!it.isLoader && (!it.hairs || (isPainted && !it.painted))) {
+              if (it.hairs) for (const old of it.hairs) removeRapierRope(old);
+              it.hairs = sampleSurfaceTufts(rect, grade, it.seed);
+              it.painted = isPainted;
+            }
+            it.blend += (1 - it.blend) * Math.min(1, dt * 3);
+            const b = rect.el.getBoundingClientRect();
+            const w = Math.max(1, b.width),
+              h = Math.max(1, b.height);
+            const bx = b.left + w * 0.5,
+              by = -(b.top + h * 0.5);
+            const dx = bx + it.off.x - px,
+              dy = by + it.off.y - py;
+            const dist = Math.hypot(dx, dy),
+              rad = Math.max(w, h) * 0.9 + 105;
+            const hover = Math.max(0, 1 - dist / rad);
+            const poiseZ = Math.sin(elapsed * (it.type === "header" ? 1.1 : 0.9) + it.seed * 6.28) * (it.type === "header" ? 6 : 4);
+            it.vel.x += -it.off.x * it.stiff * dt;
+            it.vel.y += -it.off.y * it.stiff * dt;
+            it.vel.z += ((it.restZ + poiseZ) * it.blend - it.off.z) * it.stiff * dt;
+            if (hover > 0 && dist > 1) {
+              const rep = hover * 350 * dt;
+              it.vel.x += (dx / dist) * rep * 0.55;
+              it.vel.y += (dy / dist) * rep * 0.55;
+              it.vel.z += hover * 270 * dt;
+              it.pVel += (dy / rad) * hover * 11 * dt;
+              it.rVel += -(dx / rad) * hover * 3.2 * dt;
+            }
+            it.vel.multiplyScalar(it.damp);
+            it.off.addScaledVector(it.vel, dt);
+            const restFold = it.fold * it.blend * (0.6 + 0.4 * Math.sin(elapsed * 0.8 + it.seed * 6.28));
+            it.pVel = (it.pVel + (restFold - it.pitch) * it.stiff * dt) * it.damp;
+            it.pitch = THREE.MathUtils.clamp(it.pitch + it.pVel * dt, -0.4, 0.4);
+            it.rVel = (it.rVel - it.roll * 16 * dt) * 0.85;
+            it.roll = THREE.MathUtils.clamp(it.roll + it.rVel * dt, -0.18, 0.18);
+            const thick = Math.max(fov.z, 14 * it.blend);
+            const safeZ = Math.max(it.off.z, 26 * it.blend + h * 0.5 * Math.abs(Math.sin(it.pitch)) + thick * 0.5);
+            const cxCard = bx + it.off.x,
+              cyCard = by + it.off.y;
+            it.glowLines.position.set(cxCard, cyCard, safeZ);
+            it.glowLines.rotation.set(it.pitch, 0, it.roll);
+            it.glowLines.scale.set(w + 2, h + 2, thick + 1);
+            it.glowMat.opacity = (it.isLoader ? 0.42 : 0.22) + hover * 0.32;
+            it.glowLines.updateMatrix();
+            const instIdx = idxToInstance.get(it.idx);
+            if (it.isLoader && rect.obj) {
+              rect.obj.position.set(cxCard, cyCard, Math.max(48, safeZ + 14));
+              rect.obj.rotation.set(it.pitch * 0.45, 0, it.roll * 0.45);
+              rect.obj.updateMatrix();
+            } else if (instanced && instIdx !== undefined && instIdx < instanced.count) {
+              _pos.set(cxCard, cyCard, safeZ);
+              _euler.set(it.pitch, 0, it.roll);
+              _mat4.compose(_pos, _quat.setFromEuler(_euler), _scale.set(w, h, thick));
+              instanced.setMatrixAt(instIdx, _mat4);
+              touched = true;
+              if (rapier && it.hairs && it.blend > 0.35) {
+                const [cX, sX, cZ, sZ] = [Math.cos(it.pitch), Math.sin(it.pitch), Math.cos(it.roll), Math.sin(it.roll)];
+                for (const st of it.hairs) {
+                  const seg = st.segLen * lenScale,
+                    lx = st.rx * w,
+                    ly = st.ry * h,
+                    lz = 0.5 * thick;
+                  const y1 = ly * cX - lz * sX,
+                    z1 = ly * sX + lz * cX;
+                  const ax = cxCard + (lx * cZ - y1 * sZ),
+                    ay = cyCard + (lx * sZ + y1 * cZ),
+                    az = safeZ + z1;
+                  if (!st.rope) buildRapierRope(st, ax, ay, az);
+                  const prevAnchor = st.rope.anchor.translation();
+                  const jumpDx = ax - prevAnchor.x;
+                  const jumpDy = ay - prevAnchor.y;
+                  const jumpDz = az - prevAnchor.z;
+                  if (Math.hypot(jumpDx, jumpDy) > 14) {
+                    for (let k = 0; k < CHAIN_NODES; k++) {
+                      const b = st.rope.bodies[k];
+                      const bt = b.translation();
+                      const nx = bt.x + jumpDx,
+                        ny = bt.y + jumpDy,
+                        nz = bt.z + jumpDz;
+                      if (k === 0) {
+                        b.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+                      } else {
+                        b.setTranslation({ x: nx, y: ny, z: nz }, true);
+                        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+                      }
                     }
+                  } else {
+                    st.rope.anchor.setNextKinematicTranslation({ x: ax, y: ay, z: az });
                   }
-                  pos.set(Float32Array.of(nx, ny, nz), k3);
-                }
-                pos.set(Float32Array.of(ax, ay, az), 0);
-                for (let k = 1; k < CHAIN_NODES; k++) {
-                  const a3 = (k - 1) * 3;
-                  const b3 = k * 3;
-                  const ddx = pos[b3] - pos[a3];
-                  const ddy = pos[b3 + 1] - pos[a3 + 1];
-                  const ddz = pos[b3 + 2] - pos[a3 + 2];
-                  const ddist = Math.max(0.001, Math.hypot(ddx, ddy, ddz));
-                  const diff = (segLen - ddist) / ddist;
-                  const half = diff * 0.5;
-                  if (k > 1) {
-                    pos.set(Float32Array.of(pos[a3] - ddx * half, pos[a3 + 1] - ddy * half, pos[a3 + 2] - ddz * half), a3);
+                  const bxWind = (2.8 + Math.sin(elapsed * 1.15 + ax * 0.0045) * 2.2) * dt;
+                  const byWind = Math.cos(elapsed * 0.95 + ax * 0.003) * 1.1 * dt;
+                  for (let k = 0; k < CHAIN_NODES; k++) {
+                    const body = st.rope.bodies[k];
+                    const t = body.translation();
+                    if (k > 0) {
+                      const flex = k / (CHAIN_NODES - 1);
+                      let fx = bxWind * flex + st.gx * 1.4 * dt;
+                      let fy = byWind * flex + st.gy * 1.4 * dt;
+                      let fz = st.gz * 2.2 * dt;
+                      if (pointer.x > -9000) {
+                        const pd = Math.hypot(t.x - pointer.x, t.y - pointer.y);
+                        if (pd < 160 && pd > 1) {
+                          const rep = (1 - pd / 160) * 14.0 * dt;
+                          fx += ((t.x - pointer.x) / pd) * rep;
+                          fy += ((t.y - pointer.y) / pd) * rep;
+                          fz += rep * 0.45;
+                        }
+                      }
+                      body.applyImpulse({ x: fx, y: fy, z: fz }, true);
+                    }
+                    const k3 = k * 3;
+                    st.pos[k3] = t.x;
+                    st.pos[k3 + 1] = t.y;
+                    st.pos[k3 + 2] = t.z;
                   }
-                  const bScale = k === 1 ? diff : half;
-                  pos.set(Float32Array.of(pos[b3] + ddx * bScale, pos[b3 + 1] + ddy * bScale, pos[b3 + 2] + ddz * bScale), b3);
-                }
-                for (let k = 0; k < CHAIN_NODES && spineCursor < MAX_SPINE_NODES; k++) {
-                  const k3 = k * 3;
-                  const next3 = Math.min(CHAIN_NODES - 1, k + 1) * 3;
-                  const prev3 = Math.max(0, k - 1) * 3;
-                  const pxNode = pos[k3];
-                  const pyNode = pos[k3 + 1];
-                  const pzNode = pos[k3 + 2];
-                  _tangent.set(pos[next3] - pos[prev3] + (pxNode - prev[k3]) * 1.8, pos[next3 + 1] - pos[prev3 + 1] + (pyNode - prev[k3 + 1]) * 1.8, pos[next3 + 2] - pos[prev3 + 2] + (pzNode - prev[k3 + 2]) * 1.8);
-                  if (_tangent.lengthSq() < 0.0001) _tangent.set(st.gx, st.gy, st.gz);
-                  else _tangent.normalize();
-                  _quat.setFromUnitVectors(_down, _tangent);
-                  const taper = 1.0 - (k / (CHAIN_NODES - 1)) * 0.72;
-                  const nodeRadius = st.baseSize * taper;
-                  _pos.set(pxNode, pyNode, pzNode);
-                  _scale.set(nodeRadius, segLen * 1.65, nodeRadius);
-                  _mat4.compose(_pos, _quat, _scale);
-                  spineInstanced.setMatrixAt(spineCursor, _mat4);
-                  spineInstanced.setColorAt(spineCursor, st.color);
-                  spineCursor++;
+                  for (let k = 0; k < CHAIN_NODES && cursor < MAX_SPINES; k++) {
+                    const k3 = k * 3,
+                      n3 = Math.min(CHAIN_NODES - 1, k + 1) * 3,
+                      p3 = Math.max(0, k - 1) * 3;
+                    _tan.set(st.pos[n3] - st.pos[p3], st.pos[n3 + 1] - st.pos[p3 + 1], st.pos[n3 + 2] - st.pos[p3 + 2]);
+                    if (_tan.lengthSq() < 1e-4) _tan.set(st.gx, st.gy, st.gz);
+                    else _tan.normalize();
+                    const r = st.size * (1 - (k / (CHAIN_NODES - 1)) * 0.72);
+                    _pos.set(st.pos[k3], st.pos[k3 + 1], st.pos[k3 + 2]);
+                    _mat4.compose(_pos, _quat.setFromUnitVectors(_down, _tan), _scale.set(r, seg * 1.65, r));
+                    spineInstanced.setMatrixAt(cursor, _mat4);
+                    spineInstanced.setColorAt(cursor++, st.color);
+                  }
                 }
               }
             }
           }
-        }
-        spineInstanced.count = spineCursor;
-        spineInstanced.instanceMatrix.needsUpdate = true;
-        if (spineInstanced.instanceColor && spineCursor > 0) {
-          spineInstanced.instanceColor.needsUpdate = true;
-        }
-        if (touchedInstanced && instanced) {
-          instanced.instanceMatrix.needsUpdate = true;
-          if (shadowProxyInstanced) {
-            shadowProxyInstanced.count = instanced.count;
-            shadowProxyInstanced.instanceMatrix.copy(instanced.instanceMatrix);
-            shadowProxyInstanced.instanceMatrix.needsUpdate = true;
+          spineInstanced.count = cursor;
+          spineInstanced.instanceMatrix.needsUpdate = true;
+          if (spineInstanced.instanceColor && cursor > 0) spineInstanced.instanceColor.needsUpdate = true;
+          if (touched && instanced) {
+            instanced.instanceMatrix.needsUpdate = true;
+            if (shadowProxy) {
+              shadowProxy.count = instanced.count;
+              shadowProxy.instanceMatrix.copy(instanced.instanceMatrix);
+              shadowProxy.instanceMatrix.needsUpdate = true;
+            }
           }
-        }
-        foreign.updateMatrixWorld(true);
-      },
-      unload() {
-        items.forEach((item) => {
-          foreign.remove(item.glowLines);
-          item.glowMat.dispose();
-        });
-        foreign.remove(ambient, keyLight, keyLight.target, bgShadowPlane, largeTetraMesh, rainPoints, spineInstanced);
-        if (shadowProxyInstanced) {
-          foreign.remove(shadowProxyInstanced);
-        }
-        sharedUnitBoxGeo.dispose();
-        sharedBoxEdgesGeo.dispose();
-        bgShadowGeo.dispose();
-        bgShadowMat.dispose();
-        shadowProxyMat.dispose();
-        largeTetraGeo.dispose();
-        largeTetraMat.dispose();
-        largeTetraWireGeo.dispose();
-        largeTetraWireMat.dispose();
-        rainGeo.dispose();
-        rainMat.dispose();
-        spineLinkGeo.dispose();
-        spineLinkMat.dispose();
-        scene.fog = prevFog;
-        if (renderer?.shadowMap) {
-          renderer.shadowMap.enabled = prevShadowEnabled;
-          renderer.shadowMap.type = prevShadowType;
-        }
-        controls.enabled = prevEnabled;
-        mpvar.camera = controls.object = prevCamera;
-        controls.update();
-      },
-    };
+          foreign.updateMatrixWorld(true);
+        },
+        unload() {
+          if (rapier) {
+            rapier.world.free();
+            rapier = null;
+          }
+          scene.fog = prev.fog;
+          if (renderer?.shadowMap) {
+            renderer.shadowMap.enabled = prev.shadowEnabled;
+            renderer.shadowMap.type = prev.shadowType;
+          }
+          controls.enabled = prev.enabled;
+          mpvar.camera = controls.object = prev.camera;
+          controls.update();
+        },
+      };
+    }
   </script>
 </template>

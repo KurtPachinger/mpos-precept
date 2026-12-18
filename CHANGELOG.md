@@ -112,6 +112,8 @@ description: "Update summaries and backlog"
 - [] loader cache
 - [] z-index sorting formula
 - [] BLOOM see \_BLOOM.md
+- [] audit SDF implementation: use rect[data-idx] css.style, refactor ad-hoc pasta, compose clean modular
+- [] rename onCompleteTree and onCompleteLoader === onAfterTree onAfterLoad
 
 ## ViewModel (MPOS)
 

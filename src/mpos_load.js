@@ -52,24 +52,33 @@ const doLoad = async function (rect, dummy) {
    */
   const finalizeAsset = (obj3d, ext) => {
     if (grade.batch !== mpvar.batch || rect.revoke) {
-      // reset live flood
-      obj3d.geometry?.dispose?.();
+      obj3d?.geometry?.dispose?.();
       return;
     }
 
     rect.add++;
-    rect.obj = obj3d;
 
-    obj3d.name = obj3d.userData.idx = rect.idx;
-    obj3d.userData.el = rect.el;
+    if (obj3d) {
+      rect.obj = obj3d;
+      obj3d.name = obj3d.userData.idx = rect.idx;
+      obj3d.userData.el = rect.el;
 
-    if (ext === "USE") {
-      group.removeFromParent();
-      grade.group.add(obj3d);
-      mpos.set.use(obj3d, true);
-    } else if (ext === "FIT") {
-      mpos.set.fit(dummy, group, { add: obj3d, depth: !MIMES.GLTF.includes(mime) && !MIMES.JSON.includes(mime) });
-      rect.obj = group;
+      if (ext === "USE") {
+        group.removeFromParent();
+        grade.group.add(obj3d);
+        mpos.set.use(obj3d, true);
+      } else if (ext === "FIT") {
+        mpos.set.fit(dummy, group, {
+          add: obj3d,
+          depth: !MIMES.GLTF.includes(mime) && !MIMES.JSON.includes(mime),
+        });
+        rect.obj = group;
+      }
+    }
+
+    const onLoader = mpvar.cache.get("onCompleteLoader");
+    if (onLoader && grade.batch === mpvar.batch) {
+      Object.values(onLoader).forEach((fn) => fn(rect, rect.obj));
     }
   };
 
@@ -175,8 +184,7 @@ const doLoad = async function (rect, dummy) {
           img.addEventListener(
             "load",
             (e) => {
-              rect.add++;
-              OPENCVLoader(e.target, group, dummy);
+              OPENCVLoader(e.target, group, dummy, finalizeAsset);
               img.remove();
               img = null;
             },
@@ -223,7 +231,7 @@ const doLoad = async function (rect, dummy) {
       console.log("load", mime, data);
 
       if (mime === "File") {
-        rect.add++;
+        finalizeAsset(null, "NONE");
       } else if (MIMES.JSON.includes(mime)) {
         data.name = uri.slice(uri.lastIndexOf("/"));
         finalizeAsset(data, "FIT");
@@ -291,7 +299,7 @@ const doLoad = async function (rect, dummy) {
           const mesh = new THREE.Mesh(mergedGeometry, material);
           finalizeAsset(mesh, "FIT");
         } else {
-          mpos.set.fit(dummy, group);
+          finalizeAsset(null, "NONE");
         }
         if (!asset.data) mpos.set.cache(asset, uri, data);
       }
@@ -303,7 +311,7 @@ const doLoad = async function (rect, dummy) {
 /**
  * OpenCV: image > kmeans > exclusive nearest-centroid > contours > shapes
  */
-const OPENCVLoader = function (image, group, dummy) {
+const OPENCVLoader = function (image, group, dummy, onComplete) {
   const cv = _OPENCV;
   const toDelete = [];
   const track = (mat) => (toDelete.push(mat), mat);
@@ -566,7 +574,14 @@ const OPENCVLoader = function (image, group, dummy) {
       material.alphaHash = false;
 
       const mesh = new THREE.Mesh(mergedBoxes, material);
-      mpos.set.fit(dummy, group, { add: mesh, depth: true });
+      if (typeof onComplete === "function") {
+        onComplete(mesh, "FIT");
+      } else {
+        mpos.set.fit(dummy, group, { add: mesh, depth: true });
+      }
+    } else if (typeof onComplete === "function") {
+      // Ensure empty/transparent images still advance rect.add & fire onCompleteLoader
+      onComplete(null, "NONE");
     }
   }
 };
