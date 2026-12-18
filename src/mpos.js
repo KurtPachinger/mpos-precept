@@ -458,30 +458,6 @@ const mpos = {
         }
       },
     },
-    setAtlas: function (atlas, nodeShader = Assets.mat_shader) {
-      const cellMip = atlas.size / atlas.cells;
-
-      let xColumn = atlas.uv["+1.00"].span;
-      for (const [mip, uv] of Object.entries(atlas.uv)) {
-        uv.map = Math.floor(mip * cellMip);
-        if (mip == "+1.00" || mip <= 0) continue;
-        uv.xColumn = xColumn;
-        xColumn += uv.span;
-        // NOTE: async mipmap[w] from naive average area (size/cellMip),
-      }
-
-      // Clear old layout and redraw swatch key
-      atlas.ctx.clearRect(0, 0, atlas.size, atlas.size);
-      atlas.swatch.x = 0.6;
-      atlas.ctx.fillStyle = atlas.swatch.alpha;
-      atlas.ctx.fillRect(atlas.size * atlas.swatch.x, atlas.size * atlas.swatch.y - cellMip, cellMip, cellMip);
-
-      // Sync TSL uniform if shader is already bound
-      if (nodeShader) {
-        nodeShader.userData.nodeCells.value = atlas.cells;
-        nodeShader.userData.nodeSizes.value = atlas.size;
-      }
-    },
 
     /**
      * Index nodes from selector
@@ -730,7 +706,7 @@ const mpos = {
       }
 
       // compile effects
-      //effects like mpos.mod.setAtlas(?:)
+      //effects like mpos.mod.resetAtlas(?:)
 
       atlas.canvas.title = `${grade.group.name}#${grade.batch} ${atlas.size}px/${atlas.cells}`;
 
@@ -816,7 +792,7 @@ const mpos = {
 
         const atlas = grade.atlas;
         // Atlas MipMap Cell structure: Shader
-        mpos.mod.setAtlas(atlas);
+        grade.resetAtlas();
         const nodeCanvas = new THREE.CanvasTexture(atlas.canvas);
         nodeCanvas.minFilter = nodeCanvas.magFilter = THREE.NearestFilter;
         const userData = Assets.mat_shader.userData;
@@ -1977,7 +1953,7 @@ const mpos = {
             }
             drain.queue.clear();
             drain.active = 0;
-            mpos.mod.setAtlas(grade.atlas);
+            grade.resetAtlas();
             mpos.step.sync(grade);
             return;
           }
@@ -2767,7 +2743,7 @@ class Grade {
           }
         }
 
-        mpos.mod.setAtlas(this.atlas);
+        this.resetAtlas();
       }
 
       atlas.mmFull = !grow;
@@ -2776,6 +2752,31 @@ class Grade {
 
     atlas.mmFull = false;
     return false;
+  };
+
+  resetAtlas = (atlas = this.atlas, nodeShader = Assets.mat_shader) => {
+    const cellMip = atlas.size / atlas.cells;
+
+    let xColumn = atlas.uv["+1.00"].span;
+    for (const [mip, uv] of Object.entries(atlas.uv)) {
+      uv.map = Math.floor(mip * cellMip);
+      if (mip == "+1.00" || mip <= 0) continue;
+      uv.xColumn = xColumn;
+      xColumn += uv.span;
+      // NOTE: async mipmap[w] from naive average area (size/cellMip),
+    }
+
+    // Clear old layout and redraw swatch key
+    atlas.ctx.clearRect(0, 0, atlas.size, atlas.size);
+    atlas.swatch.x = 0.6;
+    atlas.ctx.fillStyle = atlas.swatch.alpha;
+    atlas.ctx.fillRect(atlas.size * atlas.swatch.x, atlas.size * atlas.swatch.y - cellMip, cellMip, cellMip);
+
+    // Sync TSL uniform if shader is already bound
+    if (nodeShader) {
+      nodeShader.userData.nodeCells.value = atlas.cells;
+      nodeShader.userData.nodeSizes.value = atlas.size;
+    }
   };
 }
 
@@ -3769,4 +3770,4 @@ const Utils = Object.freeze({
   },
 });
 
-export { mpos, mpvar, Assets, Bloom, Rect, Grade, Clone, TTime, Utils };
+export { mpos, mpvar, Assets, Grade, Rect, Clone, TTime, Bloom, Utils };

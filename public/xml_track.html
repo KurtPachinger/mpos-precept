@@ -281,7 +281,7 @@
     );
 
     return {
-      opts: { selector: "main", inPolar: 3, arc: 0.75, delay: 125 },
+      opts: { selector: "main", inPolar: 3, arc: 1.0, delay: 0.125, pointer: true },
       unload() {
         opt.arc = prevArc;
         opt.inPolar = prevPolar;
