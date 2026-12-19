@@ -128,7 +128,7 @@
     //_THREE_
     {
       const { mpvar } = MP;
-      const { fov, controls, camera } = mpvar;
+      const { fov, controls, camera, grade } = mpvar;
       const prevCam = camera.position.clone();
       const prevTarget = controls.target.clone();
       const _lerpTarget = new THREE.Vector3();
@@ -155,7 +155,7 @@
       tooltip?.addEventListener(
         "transitionend",
         () => {
-          if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
+          if (tooltip.dataset.idx) grade?.major.queue.add(tooltip.dataset.idx);
         },
         { signal },
       );
@@ -181,7 +181,7 @@
           tooltip.innerHTML = `<span class="bar"></span><picture>${meta[i].picture}</picture>`;
           tooltip.style.left = `${Math.round(side.right - host.left + 16)}px`;
           tooltip.style.top = `${Math.round(h2.top - host.top)}px`;
-          if (tooltip.dataset.idx) mpvar.grade?.major.queue.add(tooltip.dataset.idx);
+          if (tooltip.dataset.idx) grade?.major.queue.add(tooltip.dataset.idx);
         }
       }
 

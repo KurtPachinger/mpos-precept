@@ -52,7 +52,7 @@ const doLoad = async function (rect, dummy) {
    */
   const finalizeAsset = (obj3d, ext) => {
     if (grade.batch !== mpvar.batch || rect.revoke) {
-      obj3d?.geometry?.dispose?.();
+      Utils.end(obj3d, "dispose");
       return;
     }
 
@@ -74,6 +74,8 @@ const doLoad = async function (rect, dummy) {
         });
         rect.obj = group;
       }
+
+      Assets.warpLens.apply(obj3d);
     }
 
     const onLoader = mpvar.cache.get("onCompleteLoader");
@@ -103,6 +105,7 @@ const doLoad = async function (rect, dummy) {
       fetch(uri)
         .then((resp) => resp.arrayBuffer())
         .then((buff) => {
+          if (grade.batch !== mpvar.batch || rect.revoke) return;
           let gif = gifuct.parseGIF(buff);
           let frames = gifuct.decompressFrames(gif, true);
           let duration = 0;
@@ -146,11 +149,18 @@ const doLoad = async function (rect, dummy) {
           material.map = new THREE.CanvasTexture(gifCanvas);
           mesh.animate = { gif: frames, duration: duration, gifCtx: gifCtx };
           mesh.animate.oldTime = performance.now();
+          mesh.dispose = () => {
+            mesh.animate?.gif?.forEach((f) => (f.cache = null));
+            mesh.animate = null;
+            material.map?.dispose();
+            material.dispose();
+          };
 
           gif = gif.frames = gif.gct = gif.lsd = tempCtx = null;
 
           finalizeAsset(mesh, "USE");
-        });
+        })
+        .catch((err) => console.debug("gif skip:", uri, err));
     }
   }
   // --- ARCHETYPE 2: PROCEDURAL DOM TRANSCRIBERS (SDF & OPENCV) ---
@@ -587,17 +597,16 @@ const OPENCVLoader = function (image, group, dummy, onComplete) {
 };
 
 /**
- * Mapbox/TinySDF
+ * Mapbox/TinySDF Text, Emoji, Inline SVG, & Background Quad Renderer
  */
 class SDFLoader extends THREE.Mesh {
-  // NOTE: removing rgba, emoji, and background reduces code by 50% and VRAM by 3x
   static #emojiRe = /\p{Extended_Pictographic}/u;
   static #segmenter = new Intl.Segmenter();
   static #ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   static #range = document.createRange();
   static #serializer = new XMLSerializer();
   static #scratch = {
-    color: { old: new THREE.Color(), new: new THREE.Color() },
+    color: new THREE.Color(),
     rgba: [1.0, 1.0, 1.0, 1.0],
   };
   static #shared = null;
@@ -610,70 +619,8 @@ class SDFLoader extends THREE.Mesh {
   #uvAttr;
   #colAttr;
 
-  /**
-   * @param {Object} rect structure for rectangle elements
-   * @param {Number} maxQuads unique glyphs in Element
-   */
   constructor(rect, maxQuads = 256) {
-    if (!SDFLoader.#shared) {
-      // 24px glyph + 5px buffer = 34px cell -> 15x15 = 225 slots in 512x512 (1.00 MiB)
-      // Keeping radius <= buffer prevents bilinear edge bleed between adjacent cells
-      const sdfSize = 24,
-        atlasSize = 512,
-        buffer = 5,
-        cell = 34,
-        cols = 15;
-      SDFLoader.#ctx.canvas.width = SDFLoader.#ctx.canvas.height = cell;
-
-      // Warm OS color emoji fallback on init so first-run emoji draw isn't blank
-      SDFLoader.#ctx.font = `${sdfSize}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      SDFLoader.#ctx.fillText("😀", 0, sdfSize);
-
-      const data = new Uint8Array(atlasSize * atlasSize * 4);
-      const tex = new THREE.DataTexture(data, atlasSize, atlasSize);
-      tex.minFilter = tex.magFilter = THREE.LinearFilter;
-
-      // uv.z = mode (0: SDF text, 1: color emoji / inline SVG, 2: background rect), color = per-vertex RGBA
-      const vUv = attribute("uv", "vec3");
-      const vCol = attribute("color", "vec4");
-      const mode = vUv.z;
-      const texel = texture(tex, vUv.xy);
-      const edge = clamp(fwidth(texel.a), 0.005, 0.25);
-      const sdfAlpha = smoothstep(float(0.75).sub(edge), float(0.75).add(edge), texel.a);
-
-      const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-      mat.colorNode = select(mode.greaterThan(1.5), vCol.rgb, mix(vCol.rgb, texel.rgb, mode));
-      mat.opacityNode = select(mode.greaterThan(1.5), vCol.a, mix(sdfAlpha, texel.a, mode).mul(vCol.a));
-
-      SDFLoader.#shared = {
-        sdfSize,
-        atlasSize,
-        buffer,
-        cell,
-        cols,
-        data,
-        tex,
-        mat,
-        idxAttr: null,
-        idxCap: 0,
-        glyphs: new Map(),
-        sdfs: new Map(),
-        metrics: new Map(),
-      };
-    }
-
-    // Grow shared static index buffer if a larger maxQuads instance is created
-    const shared = SDFLoader.#shared;
-    if (maxQuads > shared.idxCap) {
-      const IndexArray = maxQuads > 16383 ? Uint32Array : Uint16Array;
-      const indices = new IndexArray(maxQuads * 6);
-      for (let i = 0; i < maxQuads; i++) {
-        const v = i * 4;
-        indices.set([v, v + 3, v + 2, v, v + 2, v + 1], i * 6);
-      }
-      shared.idxAttr = new THREE.BufferAttribute(indices, 1);
-      shared.idxCap = maxQuads;
-    }
+    const shared = SDFLoader.#initShared(maxQuads);
 
     const geo = new THREE.BufferGeometry();
     const posAttr = new THREE.BufferAttribute(new Float32Array(maxQuads * 12), 3);
@@ -697,16 +644,91 @@ class SDFLoader extends THREE.Mesh {
     this.update();
   }
 
+  static #initShared(maxQuads) {
+    if (!SDFLoader.#shared) {
+      const sdfSize = 24,
+        atlasSize = 512,
+        buffer = 5,
+        cell = 34,
+        cols = 15;
+      SDFLoader.#ctx.canvas.width = SDFLoader.#ctx.canvas.height = cell;
+
+      // Warm OS color emoji font so first emoji draw isn't blank
+      SDFLoader.#ctx.font = `${sdfSize}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      SDFLoader.#ctx.fillText("😀", 0, sdfSize);
+
+      const data = new Uint8Array(atlasSize * atlasSize * 4);
+      const tex = new THREE.DataTexture(data, atlasSize, atlasSize);
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      tex.userData.cache = true;
+
+      const vUv = attribute("uv", "vec3");
+      const vCol = attribute("color", "vec4");
+      const mode = vUv.z;
+      const texel = texture(tex, vUv.xy);
+      const edge = clamp(fwidth(texel.a), 0.005, 0.25);
+      const sdfAlpha = smoothstep(float(0.75).sub(edge), float(0.75).add(edge), texel.a);
+
+      const mat = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        positionNode: Assets.warpLens.node,
+      });
+      mat.userData.cache = true;
+      mat.colorNode = select(mode.greaterThan(1.5), vCol.rgb, mix(vCol.rgb, texel.rgb, mode));
+      mat.opacityNode = select(mode.greaterThan(1.5), vCol.a, mix(sdfAlpha, texel.a, mode).mul(vCol.a));
+
+      SDFLoader.#shared = {
+        sdfSize,
+        atlasSize,
+        buffer,
+        cell,
+        cols,
+        data,
+        tex,
+        mat,
+        idxAttr: null,
+        idxCap: 0,
+        glyphs: new Map(),
+        sdfs: new Map(),
+        metrics: new Map(),
+      };
+    }
+
+    const shared = SDFLoader.#shared;
+    if (maxQuads > shared.idxCap) {
+      const IndexArray = maxQuads > 16383 ? Uint32Array : Uint16Array;
+      const indices = new IndexArray(maxQuads * 6);
+      for (let i = 0; i < maxQuads; i++) {
+        const v = i * 4;
+        indices.set([v, v + 3, v + 2, v, v + 2, v + 1], i * 6);
+      }
+      shared.idxAttr = new THREE.BufferAttribute(indices, 1);
+      shared.idxCap = maxQuads;
+    }
+
+    return shared;
+  }
+
+  /**
+   * Resolve computed style from grade.rects[data-idx] cache first, falling back to getComputedStyle
+   */
+  static #getStyle(el, fallbackRect = null) {
+    const rect = fallbackRect || (el?.dataset?.idx ? mpvar.grade?.rects.get(el.dataset.idx) : null);
+    if (rect?.css?.style && !rect.css.style.none) return rect.css.style;
+    return getComputedStyle(el);
+  }
+
   static #parseCssColor(css) {
     if (!css || css === "transparent") return null;
     const m = css.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
     const a = m ? Number(m[1]) : 1.0;
     if (a <= 0) return null;
     const { color, rgba } = SDFLoader.#scratch;
-    color.new.setStyle(css.replace(/rgba\(([^,]+,[^,]+,[^,]+),[^)]+\)/, "rgb($1)"));
-    rgba[0] = color.new.r;
-    rgba[1] = color.new.g;
-    rgba[2] = color.new.b;
+    color.setStyle(css.replace(/rgba\(([^,]+,[^,]+,[^,]+),[^)]+\)/, "rgb($1)"));
+    rgba[0] = color.r;
+    rgba[1] = color.g;
+    rgba[2] = color.b;
     rgba[3] = a;
     return rgba;
   }
@@ -715,164 +737,222 @@ class SDFLoader extends THREE.Mesh {
     return s.font || `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
   }
 
-  update() {
-    const { el, bound, css } = this.#rect;
-    if (!el || !el.isConnected) return;
-    const style = css?.style && !css.style.none ? css.style : getComputedStyle(el);
+  static #getMetrics(s) {
     const shared = SDFLoader.#shared;
-    const ctx = SDFLoader.#ctx;
-    const w = el.offsetWidth,
-      h = el.offsetHeight;
-    if (!w || !h) return;
-
-    // 1. Walk text nodes & build state fingerprint (tracks text, resize, & :hover color/font shifts)
-    const nodes = [];
-    let stateSig = `${el.innerHTML}|${w}|${h}|${style.color}|${style.backgroundColor}|${SDFLoader.#fontStr(style)}`;
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let node; (node = walker.nextNode()); ) {
-      if (!/\S/.test(node.nodeValue)) continue;
-      const parent = node.parentElement || el;
-      if (parent.closest("svg")) continue; // Prevent double-drawing <text> inside inline <svg>
-      const s = parent === el ? style : getComputedStyle(parent);
-      if (parent !== el) stateSig += `|${s.color}|${SDFLoader.#fontStr(s)}`;
-      nodes.push({ node, parent, s });
+    const fStr = SDFLoader.#fontStr(s);
+    let cached = shared.metrics.get(fStr);
+    if (!cached) {
+      const cssSize = parseFloat(s.fontSize) || 16;
+      const ctx = SDFLoader.#ctx;
+      ctx.font = fStr;
+      const m = ctx.measureText("Mg");
+      const ascent = m.fontBoundingBoxAscent || cssSize * 0.8;
+      const descent = m.fontBoundingBoxDescent || cssSize * 0.2;
+      const lineHeight = parseFloat(s.lineHeight) || ascent + descent;
+      cached = {
+        invRatio: cssSize / shared.sdfSize,
+        baseline: ascent + (lineHeight - (ascent + descent)) * 0.5,
+      };
+      shared.metrics.set(fStr, cached);
     }
+    return cached;
+  }
 
-    if (stateSig === this.#lastKey) return;
-    this.#lastKey = stateSig;
-
-    // 2. Map viewport coordinates into unrotated local CSS pixels [0..w, 0..h]
-    //const elRect = bound?.width ? bound : el.getBoundingClientRect();
+  static #createTransform(el, style, w, h) {
     const elRect = el.getBoundingClientRect();
     const halfW = w * 0.5,
       halfH = h * 0.5;
-    const hasTransform = style.transform !== "none";
+    const hasTransform = style.transform && style.transform !== "none";
     const inv = hasTransform ? new DOMMatrix(style.transform).inverse() : null;
     const sx = !hasTransform && elRect.width ? w / elRect.width : 1;
     const sy = !hasTransform && elRect.height ? h / elRect.height : 1;
     const cx = elRect.left + elRect.width * 0.5,
       cy = elRect.top + elRect.height * 0.5;
 
-    const toLocalPx = (x, y) => {
+    return (x, y) => {
       if (!inv) return { x: (x - elRect.left) * sx, y: (y - elRect.top) * sy };
       const pt = inv.transformPoint(new DOMPoint(x - cx, y - cy));
       return { x: pt.x + halfW, y: pt.y + halfH };
     };
+  }
 
-    // 3. Cache font ascent & line-height baseline offsets per font signature
-    const getMetrics = (s) => {
-      const fStr = SDFLoader.#fontStr(s);
-      let cached = shared.metrics.get(fStr);
-      if (!cached) {
-        const cssSize = parseFloat(s.fontSize) || 16;
-        ctx.font = fStr;
-        const m = ctx.measureText("Mg");
-        const ascent = m.fontBoundingBoxAscent || cssSize * 0.8;
-        const descent = m.fontBoundingBoxDescent || cssSize * 0.2;
-        const lineHeight = parseFloat(s.lineHeight) || ascent + descent;
-        cached = { invRatio: cssSize / shared.sdfSize, baseline: ascent + (lineHeight - (ascent + descent)) * 0.5 };
-        shared.metrics.set(fStr, cached);
-      }
-      return cached;
-    };
-
+  #pushQuad(q, w, h, x0, y0, x1, y1, u0, v0, u1, v1, mode, rgba) {
+    if (q >= this.#maxQuads) return q;
     const pos = this.#posAttr.array,
       uvs = this.#uvAttr.array,
       cols = this.#colAttr.array;
-    let q = 0;
 
-    // 4. Write quad into normalized [-0.5..+0.5] PlaneGeometry(1, 1) space (zero heap allocations)
-    const pushQuad = (x0, y0, x1, y1, u0, v0, u1, v1, mode, rgba) => {
-      if (q >= this.#maxQuads) return;
-      const wx0 = x0 / w - 0.5,
-        wx1 = x1 / w - 0.5;
-      const wy0 = 0.5 - y0 / h,
-        wy1 = 0.5 - y1 / h;
-      const p = q * 12,
-        c = q * 16;
+    const wx0 = x0 / w - 0.5,
+      wx1 = x1 / w - 0.5;
+    const wy0 = 0.5 - y0 / h,
+      wy1 = 0.5 - y1 / h;
+    const p = q * 12,
+      c = q * 16;
 
-      pos[p] = pos[p + 9] = wx0;
-      pos[p + 3] = pos[p + 6] = wx1;
-      pos[p + 1] = pos[p + 4] = wy0;
-      pos[p + 7] = pos[p + 10] = wy1;
-      pos[p + 2] = pos[p + 5] = pos[p + 8] = pos[p + 11] = 0;
+    pos[p] = pos[p + 9] = wx0;
+    pos[p + 3] = pos[p + 6] = wx1;
+    pos[p + 1] = pos[p + 4] = wy0;
+    pos[p + 7] = pos[p + 10] = wy1;
+    pos[p + 2] = pos[p + 5] = pos[p + 8] = pos[p + 11] = 0;
 
-      uvs[p] = uvs[p + 9] = u0;
-      uvs[p + 3] = uvs[p + 6] = u1;
-      uvs[p + 1] = uvs[p + 4] = v0;
-      uvs[p + 7] = uvs[p + 10] = v1;
-      uvs[p + 2] = uvs[p + 5] = uvs[p + 8] = uvs[p + 11] = mode;
+    uvs[p] = uvs[p + 9] = u0;
+    uvs[p + 3] = uvs[p + 6] = u1;
+    uvs[p + 1] = uvs[p + 4] = v0;
+    uvs[p + 7] = uvs[p + 10] = v1;
+    uvs[p + 2] = uvs[p + 5] = uvs[p + 8] = uvs[p + 11] = mode;
 
-      for (let k = 0; k < 16; k += 4) {
-        cols[c + k] = rgba[0];
-        cols[c + k + 1] = rgba[1];
-        cols[c + k + 2] = rgba[2];
-        cols[c + k + 3] = rgba[3];
+    for (let k = 0; k < 16; k += 4) {
+      cols[c + k] = rgba[0];
+      cols[c + k + 1] = rgba[1];
+      cols[c + k + 2] = rgba[2];
+      cols[c + k + 3] = rgba[3];
+    }
+    return q + 1;
+  }
+
+  #packSvg(xml) {
+    const shared = SDFLoader.#shared;
+    if (shared.glyphs.size >= shared.cols * shared.cols) return;
+
+    const i = shared.glyphs.size;
+    const ox = (i % shared.cols) * shared.cell;
+    const oy = Math.floor(i / shared.cols) * shared.cell;
+    shared.glyphs.set(xml, { pending: true });
+
+    let img = new Image();
+    img.addEventListener(
+      "load",
+      () => {
+        if (!this.geometry?.attributes?.position) return;
+        const ctx = SDFLoader.#ctx;
+        ctx.clearRect(0, 0, shared.cell, shared.cell);
+        ctx.drawImage(img, 0, 0, shared.cell, shared.cell);
+        const data = ctx.getImageData(0, 0, shared.cell, shared.cell).data;
+        for (let y = 0; y < shared.cell; y++) {
+          shared.data.set(data.subarray(y * shared.cell * 4, (y + 1) * shared.cell * 4), ((oy + y) * shared.atlasSize + ox) * 4);
+        }
+        shared.glyphs.set(xml, {
+          uv: [ox / shared.atlasSize, oy / shared.atlasSize, (ox + shared.cell) / shared.atlasSize, (oy + shared.cell) / shared.atlasSize],
+        });
+        shared.tex.needsUpdate = true;
+        this.#lastKey = null;
+        this.update();
+        img.src = "data:,";
+        img = null;
+      },
+      { once: true },
+    );
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  }
+
+  static #packGlyph(ch, isEm, fontKey, s) {
+    const shared = SDFLoader.#shared;
+    const key = `${fontKey}|${ch}`;
+    const existing = shared.glyphs.get(key);
+    if (existing || shared.glyphs.size >= shared.cols * shared.cols) return { glyph: existing, dirty: false };
+
+    const i = shared.glyphs.size;
+    const ox = (i % shared.cols) * shared.cell;
+    const oy = Math.floor(i / shared.cols) * shared.cell;
+    let g;
+
+    if (isEm) {
+      const ctx = SDFLoader.#ctx;
+      ctx.clearRect(0, 0, shared.cell, shared.cell);
+      ctx.font = `${shared.sdfSize}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.fillText(ch, shared.buffer, shared.sdfSize + shared.buffer * 0.2);
+      const img = ctx.getImageData(0, 0, shared.cell, shared.cell).data;
+
+      let hasPixels = false;
+      for (let a = 3; a < img.length; a += 4) {
+        if (img[a] > 0) {
+          hasPixels = true;
+          break;
+        }
       }
-      q++;
-    };
+      if (!hasPixels) return { glyph: null, dirty: false };
 
-    // 5. Optional root element background quad
+      for (let y = 0; y < shared.cell; y++) {
+        shared.data.set(img.subarray(y * shared.cell * 4, (y + 1) * shared.cell * 4), ((oy + y) * shared.atlasSize + ox) * 4);
+      }
+      g = { width: shared.cell, height: shared.cell, glyphLeft: shared.buffer, glyphTop: shared.sdfSize * 0.85, mode: 1 };
+    } else {
+      let sdf = shared.sdfs.get(fontKey);
+      if (!sdf) {
+        sdf = new TinySDF({
+          fontSize: shared.sdfSize,
+          buffer: shared.buffer,
+          radius: shared.buffer,
+          fontFamily: s.fontFamily,
+          fontWeight: s.fontWeight,
+          fontStyle: s.fontStyle,
+        });
+        shared.sdfs.set(fontKey, sdf);
+      }
+      g = sdf.draw(ch);
+      g.mode = 0;
+
+      for (let y = 0; y < g.height; y++) {
+        for (let x = 0; x < g.width; x++) {
+          const idx4 = ((oy + y) * shared.atlasSize + ox + x) * 4;
+          shared.data[idx4] = shared.data[idx4 + 1] = shared.data[idx4 + 2] = 255;
+          shared.data[idx4 + 3] = g.data[y * g.width + x];
+        }
+      }
+    }
+    g.uv = [ox / shared.atlasSize, oy / shared.atlasSize, (ox + g.width) / shared.atlasSize, (oy + g.height) / shared.atlasSize];
+    shared.glyphs.set(key, g);
+    return { glyph: g, dirty: true };
+  }
+  update() {
+    const { el } = this.#rect;
+    if (!el || !el.isConnected) return;
+    const w = el.offsetWidth,
+      h = el.offsetHeight;
+    if (!w || !h) return;
+    const style = SDFLoader.#getStyle(el, this.#rect);
+    const shared = SDFLoader.#shared;
+    // 1. Collect text nodes & build state fingerprint using cached [data-idx] styles
+    const nodes = [];
+    let stateSig = `${el.innerHTML}|${w}|${h}|${style.color}|${style.backgroundColor}|${SDFLoader.#fontStr(style)}`;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode()); ) {
+      if (!/\S/.test(node.nodeValue)) continue;
+      const parent = node.parentElement || el;
+      if (parent.closest("svg")) continue;
+      const s = parent === el ? style : SDFLoader.#getStyle(parent);
+      if (parent !== el) stateSig += `|${s.color}|${SDFLoader.#fontStr(s)}`;
+      nodes.push({ node, parent, s });
+    }
+    if (stateSig === this.#lastKey) return;
+    this.#lastKey = stateSig;
+    const toLocalPx = SDFLoader.#createTransform(el, style, w, h);
+    let q = 0;
+    // 2. Background quad
     const rootBg = SDFLoader.#parseCssColor(style.backgroundColor);
-    if (rootBg) pushQuad(0, 0, w, h, 0, 0, 0, 0, 2, rootBg);
-
-    // 5b. Inline <svg> icons (mode = 1 full-RGBA atlas slot, async rasterized on first sight)
+    if (rootBg) q = this.#pushQuad(q, w, h, 0, 0, w, h, 0, 0, 0, 0, 2, rootBg);
+    // 3. Inline  quads
     const svgs = el.tagName === "SVG" ? [el] : el.querySelectorAll("svg");
     for (const svg of svgs) {
       const r = svg.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const xml = SDFLoader.#serializer.serializeToString(svg);
-      let g = shared.glyphs.get(xml);
-
+      const g = shared.glyphs.get(xml);
       if (g?.uv) {
         const p0 = toLocalPx(r.left, r.top);
         const p1 = toLocalPx(r.right, r.bottom);
-        SDFLoader.#scratch.rgba[0] = 1.0;
-        SDFLoader.#scratch.rgba[1] = 1.0;
-        SDFLoader.#scratch.rgba[2] = 1.0;
-        SDFLoader.#scratch.rgba[3] = 1.0;
-        pushQuad(p0.x, p0.y, p1.x, p1.y, g.uv[0], g.uv[1], g.uv[2], g.uv[3], 1, SDFLoader.#scratch.rgba);
-      } else if (!g && shared.glyphs.size < shared.cols * shared.cols) {
-        const i = shared.glyphs.size;
-        const ox = (i % shared.cols) * shared.cell;
-        const oy = Math.floor(i / shared.cols) * shared.cell;
-        shared.glyphs.set(xml, { pending: true }); // Reserve slot immediately
-        let img = new Image();
-        img.addEventListener(
-          "load",
-          () => {
-            if (!this.geometry?.attributes?.position) return; // Disposed before decode
-            ctx.clearRect(0, 0, shared.cell, shared.cell);
-            //ctx.drawImage(img, shared.buffer, shared.buffer, shared.sdfSize, shared.sdfSize);
-            ctx.drawImage(img, 0, 0, shared.cell, shared.cell);
-            const data = ctx.getImageData(0, 0, shared.cell, shared.cell).data;
-            for (let y = 0; y < shared.cell; y++) {
-              shared.data.set(data.subarray(y * shared.cell * 4, (y + 1) * shared.cell * 4), ((oy + y) * shared.atlasSize + ox) * 4);
-            }
-            shared.glyphs.set(xml, {
-              uv: [ox / shared.atlasSize, oy / shared.atlasSize, (ox + shared.cell) / shared.atlasSize, (oy + shared.cell) / shared.atlasSize],
-            });
-            shared.tex.needsUpdate = true;
-            this.#lastKey = null; // Invalidate fingerprint so update() emits the quad
-            this.update();
-            img.src = "data:,";
-            img = null;
-          },
-          { once: true },
-        );
-        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+        q = this.#pushQuad(q, w, h, p0.x, p0.y, p1.x, p1.y, g.uv[0], g.uv[1], g.uv[2], g.uv[3], 1, [1, 1, 1, 1]);
+      } else if (!g) {
+        this.#packSvg(xml);
       }
     }
-    // 6. Segment graphemes (supports compound emojis & nested inline tags) and pack unseen glyphs
-    const rootMetrics = getMetrics(style);
+    // 4. Text & emoji grapheme quads
+    const rootMetrics = SDFLoader.#getMetrics(style);
     let texDirty = false;
     for (const { node, parent, s } of nodes) {
-      const { invRatio, baseline } = parent === el ? rootMetrics : getMetrics(s);
-      const parsedFg = SDFLoader.#parseCssColor(s.color);
-      const fg0 = parsedFg ? parsedFg[0] : 1.0,
-        fg1 = parsedFg ? parsedFg[1] : 1.0,
-        fg2 = parsedFg ? parsedFg[2] : 1.0,
-        fg3 = parsedFg ? parsedFg[3] : 1.0;
+      const { invRatio, baseline } = parent === el ? rootMetrics : SDFLoader.#getMetrics(s);
+      const fg = SDFLoader.#parseCssColor(s.color) || [1, 1, 1, 1];
+      const rgba = [fg[0], fg[1], fg[2], fg[3]];
       for (const { segment: ch, index: offset } of SDFLoader.#segmenter.segment(node.nodeValue)) {
         if (!/\S/.test(ch)) continue;
         SDFLoader.#range.setStart(node, offset);
@@ -881,67 +961,14 @@ class SDFLoader extends THREE.Mesh {
         if (!r.width) continue;
         const isEm = SDFLoader.#emojiRe.test(ch);
         const fontKey = isEm ? "emoji" : `${s.fontWeight}|${s.fontStyle}|${s.fontFamily}`;
-        const key = `${fontKey}|${ch}`;
-        let g = shared.glyphs.get(key);
-        if (!g && shared.glyphs.size < shared.cols * shared.cols) {
-          const i = shared.glyphs.size;
-          const ox = (i % shared.cols) * shared.cell;
-          const oy = Math.floor(i / shared.cols) * shared.cell;
-          if (isEm) {
-            ctx.clearRect(0, 0, shared.cell, shared.cell);
-            ctx.font = `${shared.sdfSize}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;`;
-            ctx.fillText(ch, shared.buffer, shared.sdfSize + shared.buffer * 0.2);
-            const img = ctx.getImageData(0, 0, shared.cell, shared.cell).data;
-            // Guard against blank first-run glyph before OS emoji font finishes loading
-            let hasPixels = false;
-            for (let a = 3; a < img.length; a += 4) {
-              if (img[a] > 0) {
-                hasPixels = true;
-                break;
-              }
-            }
-            if (!hasPixels) continue;
-            for (let y = 0; y < shared.cell; y++) {
-              shared.data.set(img.subarray(y * shared.cell * 4, (y + 1) * shared.cell * 4), ((oy + y) * shared.atlasSize + ox) * 4);
-            }
-            g = { width: shared.cell, height: shared.cell, glyphLeft: shared.buffer, glyphTop: shared.sdfSize * 0.85, mode: 1 };
-          } else {
-            let sdf = shared.sdfs.get(fontKey);
-            if (!sdf) {
-              sdf = new TinySDF({
-                fontSize: shared.sdfSize,
-                buffer: shared.buffer,
-                radius: shared.buffer,
-                fontFamily: s.fontFamily,
-                fontWeight: s.fontWeight,
-                fontStyle: s.fontStyle,
-              });
-              shared.sdfs.set(fontKey, sdf);
-            }
-            g = sdf.draw(ch);
-            g.mode = 0;
-            for (let y = 0; y < g.height; y++) {
-              for (let x = 0; x < g.width; x++) {
-                const idx4 = ((oy + y) * shared.atlasSize + ox + x) * 4;
-                shared.data[idx4] = shared.data[idx4 + 1] = shared.data[idx4 + 2] = 255;
-                shared.data[idx4 + 3] = g.data[y * g.width + x];
-              }
-            }
-          }
-          g.uv = [ox / shared.atlasSize, oy / shared.atlasSize, (ox + g.width) / shared.atlasSize, (oy + g.height) / shared.atlasSize];
-          shared.glyphs.set(key, g);
-          texDirty = true;
-        }
+        const { glyph: g, dirty } = SDFLoader.#packGlyph(ch, isEm, fontKey, s);
+        if (dirty) texDirty = true;
         if (g?.uv) {
           const p = toLocalPx(r.left, r.top);
           const [u0, v0, u1, v1] = g.uv;
           const x0 = p.x + (g.glyphLeft - shared.buffer) * invRatio;
           const y0 = p.y + baseline - g.glyphTop * invRatio;
-          SDFLoader.#scratch.rgba[0] = fg0;
-          SDFLoader.#scratch.rgba[1] = fg1;
-          SDFLoader.#scratch.rgba[2] = fg2;
-          SDFLoader.#scratch.rgba[3] = fg3;
-          pushQuad(x0, y0, x0 + g.width * invRatio, y0 + g.height * invRatio, u0, v0, u1, v1, g.mode, SDFLoader.#scratch.rgba);
+          q = this.#pushQuad(q, w, h, x0, y0, x0 + g.width * invRatio, y0 + g.height * invRatio, u0, v0, u1, v1, g.mode, rgba);
         }
       }
     }
@@ -954,7 +981,6 @@ class SDFLoader extends THREE.Mesh {
     }
   }
   dispose() {
-    // Detach shared static index buffer before disposing instance vertex attributes
     this.geometry.setIndex(null);
     this.geometry.dispose();
   }

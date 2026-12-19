@@ -85,9 +85,9 @@ description: "Update summaries and backlog"
 - [x] restore comments - scannable abstract directives
 - [x] bubkoo htmlToImage v2 architecture
   - [x] FilterEmpty should use waterfall (comments, code examples, and logic) to improve performance (selector,filter, ghost boxes, and large or deeply nested patterns)
-  - [] xml_adslot has update / resource issues (instaFam, luma, geometry, render exceeds, doesnt load css)
-  - [] Uncaught (in promise) InternalError: too much recursion
-  - [] image.onerror from cloneX.cloneTimeSliceMs ?
+  - [x] xml_adslot has update / resource issues (instaFam, luma, geometry, render exceeds, doesnt load css)
+  - [x] Uncaught (in promise) InternalError: too much recursion
+  - [x] image.onerror from cloneX.cloneTimeSliceMs ?
 - [x] sync step (reflow and/or delay) and ux render
   - atlas blank for native rect ([form|animated|draggable table], ux.i==1?)
   - atlas blank for picture figcaption
@@ -112,7 +112,7 @@ description: "Update summaries and backlog"
 - [] loader cache
 - [] z-index sorting formula
 - [] BLOOM see \_BLOOM.md
-- [] audit SDF implementation: use rect[data-idx] css.style, refactor ad-hoc pasta, compose clean modular
+- [x] audit SDF implementation: use rect[data-idx] css.style, refactor ad-hoc pasta, compose clean modular
 - [] rename onCompleteTree and onCompleteLoader === onAfterTree onAfterLoad
 
 ## ViewModel (MPOS)

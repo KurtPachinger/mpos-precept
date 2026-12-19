@@ -9,7 +9,7 @@ if (import.meta.env.DEV) {
 //
 // Load template
 const uri = "xml_suite.html";
-MP.mpos.fnVar("load", uri, { io: "xml", node: "main" }).then((fetch) => {
+MP.Utils.load(uri, { io: "xml", node: "main" }).then((fetch) => {
   // Options may set Proxy (scene,camera,renderer) and config
   const options = {};
   if (uri === "xml_adslot.html") {

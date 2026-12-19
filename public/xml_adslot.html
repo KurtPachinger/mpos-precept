@@ -225,7 +225,7 @@
     //_THREE_
     {
       const { mpos, mpvar, Rect } = MP;
-      const { fov, controls, renderer, scene } = mpvar;
+      const { fov, controls, renderer, scene, grade } = mpvar;
       const { viewportCoordinate, uniform, time, mod, float, floor, fract, sin, step, mix, abs } = THREE.TSL ?? {};
 
       const prev = {
@@ -562,8 +562,7 @@
         onCompleteTree: bindTree,
         onCompleteLoader: (_rect, obj) => configureLoaderObj(obj),
         onBeforeRender() {
-          const grade = mpvar.grade;
-          if (!items.length && grade?.rects?.size) bindTree(grade, mpos.fnVar("omni", "[data-idx]", { grade }));
+          if (!items.length && grade?.rects?.size) bindTree(grade, MP.Utils.omni("[data-idx]", { grade }));
           const now = performance.now() * 0.001;
           const dt = Math.min(0.05, now - lastTime);
           lastTime = now;

@@ -52,17 +52,86 @@ const mpvar = {
   },
 };
 
-const Assets = Object.freeze({
-  geo: new THREE.BoxGeometry(1, 1, 1, 3, 1, 1),
-  mat: new THREE.MeshBasicMaterial({ color: "cyan" }),
-  mat_shape: new THREE.MeshBasicMaterial({
+class Assets {
+  static geo = Object.assign(new THREE.BoxGeometry(1, 1, 1, 3, 1, 1), { userData: { cache: true } });
+
+  static warpLens = this.#makeWarpLens();
+
+  static mat = new THREE.MeshBasicNodeMaterial({ color: "cyan" });
+
+  static mat_shape = new THREE.MeshBasicNodeMaterial({
     alphaHash: true,
     depthWrite: true,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-  }),
-  mat_line: (() => {
+  });
+
+  static mat_line = this.#makeLine();
+
+  static mat_shader = this.#makeShader();
+
+  static {
+    [this.mat, this.mat_line, this.mat_shader].forEach((m) => {
+      m.positionNode = this.warpLens.node;
+      m.userData.cache = true;
+    });
+    this.mat_shape.positionNode = this.warpLens.node;
+    Object.freeze(this);
+  }
+
+  static #makeWarpLens() {
+    const uCurve = uniform(mpvar.opt.arc);
+    const uCenter = uniform(new THREE.Vector3(mpvar.fov.width / 2, -mpvar.fov.height / 2, 0));
+
+    const halfW = uCenter.x;
+    const dx = positionWorld.x.sub(uCenter.x);
+    const u = clamp(dx.mul(uCurve).div(halfW), float(-0.999), float(0.999));
+    const safeSqrt = float(1.0).sub(u.mul(u)).sqrt();
+    const zOffset = dx
+      .mul(dx)
+      .mul(uCurve)
+      .div(halfW.mul(float(1.0).add(safeSqrt)));
+
+    const bentWorld = vec4(positionWorld.x, positionWorld.y, positionWorld.z.add(zOffset), 1.0);
+    const node = modelWorldMatrix.inverse().mul(bentWorld).xyz;
+
+    const bindMat = (mat) => {
+      if (!mat) return mat;
+      let nodeMat = mat;
+      if (!mat.isNodeMaterial) {
+        const NodeCls = THREE[mat.type?.replace(/Material$/, "NodeMaterial")] || THREE.MeshBasicNodeMaterial;
+        nodeMat = new NodeCls();
+        nodeMat.setValues(mat);
+        if (!mat.userData?.cache) mat.dispose();
+      }
+      if (nodeMat.positionNode !== node) {
+        nodeMat.positionNode = node;
+        nodeMat.needsUpdate = true;
+      }
+      return nodeMat;
+    };
+
+    const apply = (target) => {
+      if (!target || uCurve.value === 0) return;
+      if (target.isMaterial) return bindMat(target);
+      if (Array.isArray(target)) return target.map(apply);
+      target.traverse?.((obj) => {
+        if (obj.material) {
+          obj.material = Array.isArray(obj.material) ? obj.material.map(bindMat) : bindMat(obj.material);
+        }
+      });
+    };
+
+    const set = (curve, target = [mpvar.grade?.group, mpvar.grade?.foreign]) => {
+      uCurve.value = curve;
+      if (curve !== 0) apply(target);
+    };
+
+    return Object.freeze({ node, uCurve, uCenter, apply, set });
+  }
+
+  static #makeLine() {
     const m = new THREE.MeshBasicNodeMaterial();
     const u = uv();
     const fw = mul(fwidth(u), 3.0);
@@ -77,8 +146,9 @@ const Assets = Object.freeze({
     m.transparent = true;
     m.depthWrite = false;
     return m;
-  })(),
-  mat_shader: (() => {
+  }
+
+  static #makeShader() {
     const nodeAtlas = texture(new THREE.Texture());
     const nodeCells = uniform(1.0);
     const nodeSizes = uniform(512.0);
@@ -91,68 +161,14 @@ const Assets = Object.freeze({
 
     const mat = new THREE.MeshBasicNodeMaterial();
     mat.transparent = true;
-    // fragmentNode outputs exact texture sample when nodeBloom=0, or blends instanceColor when opt.bloom is active
     const sampled = nodeAtlas.sample(vUv);
     mat.fragmentNode = mix(sampled, vec4(instanceColor, sampled.a), mul(nodeBloom, 0.5));
     Object.assign(mat.userData, { nodeAtlas, nodeCells, nodeSizes, nodeBloom });
     return mat;
-  })(),
-});
+  }
+}
 
 const mpos = {
-  /**
-   * Access mpvar scope
-   * @param {String} tool key map
-   * @param {*} value tool parameter
-   * @param {Object} opts tool lambda access
-   * @returns {(Object|Promise)}
-   */
-  fnVar: function (tool, value, opts = {}) {
-    if (value === null || value === undefined) {
-      console.log(tool + ": bad value");
-      return;
-    }
-
-    // filter user scope access
-    const whitelist = ["batch", "cache", "camera", "controls", "fov", "grade", "gui", "opt", "renderer", "scene"];
-    opts.mpvar = Object.fromEntries(Object.entries(mpvar).filter(([key]) => whitelist.includes(key)));
-
-    opts.value = value;
-    switch (tool) {
-      case "march":
-        opts.precept = this.mod.precept;
-        break;
-      default:
-      // opts.grade = ?
-    }
-
-    // tool access
-    if (["march", "chain"].includes(tool) && typeof value === "string") {
-      // TODO: test omni to (1) find Object3D (2) march/chain DOM selector/element
-      value = document.querySelector(value);
-    }
-
-    const fnvar = Utils[tool];
-    if (!fnvar) return "no fnVar";
-
-    // Async wrapper: runs when tool is "load" or caller passes { async: true }
-    if (opts.async || tool === "load") {
-      return new Promise((resolve, reject) => {
-        opts.resolve = (val) => {
-          console.log("fnVar:" + tool, opts.value, val);
-          resolve(val);
-        };
-        opts.reject = reject;
-        const res = fnvar(value, opts);
-        if (res !== undefined) opts.resolve(res);
-      });
-    }
-
-    const response = fnvar(value, opts);
-    console.log("fnVar:" + tool, opts.value, response);
-    return response;
-  },
-
   /**
    * Initialize: scene, renderer, camera, controls, gui
    * @param {Object} opts proxy environment
@@ -162,42 +178,37 @@ const mpos = {
     const { opt, fov } = mpvar;
     if (mpvar.renderer) await Utils.end(mpvar.grade, "init");
 
-    // WebWorker...
-    mpvar.worker = new Worker("worker.js");
-    mpvar.worker.onmessage = (e) => {
-      const result = e.data;
-      console.log("WW message:", result);
-    }; // -->
+    const proxy = Boolean(opts.scene && opts.renderer && opts.camera);
+    mpvar.proxy = proxy;
 
-    // Mode: proxy or standalone
-    const proxy = !!(opts.scene && opts.renderer && opts.camera);
+    if (proxy) {
+      mpvar.scene = opts.scene;
+      mpvar.renderer = opts.renderer;
+      mpvar.camera = opts.camera;
+      mpvar.controls = opts.controls || null;
+    } else {
+      mpvar.scene = new THREE.Scene();
+      mpvar.scene.autoUpdate = mpvar.scene.matrixAutoUpdate = mpvar.scene.matrixWorldAutoUpdate = false;
 
-    mpvar.scene = opts.scene || new THREE.Scene();
-    mpvar.scene.autoUpdate = mpvar.scene.matrixAutoUpdate = mpvar.scene.matrixWorldAutoUpdate = false;
-
-    mpvar.renderer =
-      opts.renderer ||
-      new THREE.WebGPURenderer({
+      mpvar.renderer = new THREE.WebGPURenderer({
         canvas: opts.config?.renderer,
-        //forceWebGL: true,
         alpha: false,
         outputBufferType: THREE.UnsignedByteType,
-        //reversedDepthBuffer: true,
       });
+      await mpvar.renderer.init();
+      mpvar.renderer.setPixelRatio(1);
+    }
 
-    await mpvar.renderer.init();
-
-    //const promise = new Promise((resolve, reject) => {
-    mpvar.renderer.setPixelRatio(1);
     const domElement = mpvar.renderer.domElement;
-    opts.host = proxy ? domElement.parentElement : document.body;
+    opts.host = proxy ? opts.host || domElement.parentElement : document.body;
 
     fov.width = opts.host.offsetWidth;
     fov.height = opts.host.offsetHeight;
     fov.basis = (fov.width + fov.height) / 2;
 
-    mpvar.camera = opts.camera || (opts.config?.camera === "Orthographic" ? new THREE.OrthographicCamera(fov.width / -2, fov.width / 2, fov.height / 2, fov.height / -2, fov.z / 2, fov.basis ** 1.78) : new THREE.PerspectiveCamera(45, fov.width / fov.height, fov.z / 2, fov.basis ** 1.78));
-    //mpvar.camera = opts.camera || new THREE.OrthographicCamera(fov.width / -2, fov.width / 2, fov.height / 2, fov.height / -2, 8, 1000)
+    if (!proxy) {
+      mpvar.camera = opts.config?.camera === "Orthographic" ? new THREE.OrthographicCamera(fov.width / -2, fov.width / 2, fov.height / 2, fov.height / -2, fov.z / 2, fov.basis ** 1.78) : new THREE.PerspectiveCamera(45, fov.width / fov.height, fov.z / 2, fov.basis ** 1.78);
+    }
 
     // Stage injection
     const template = document.createElement("template");
@@ -205,143 +216,110 @@ const mpos = {
       <section id="mp">
         <div id="custom" class="tool mp-offscreen">
           <object alt="OSC"></object>
-          <!-- iframe, template -->
         </div>
         <aside id="atlas" class="tool">
-          <!--<canvas></canvas>-->
           <hr id="caret" />
         </aside>
         <div id="css3d"></div>
       </section>`;
 
     opts.host.appendChild(template.content);
-    const host = proxy ? opts.host : document.getElementById("mp");
-    host.classList.add("mp-block");
-    mpvar.caret = host.querySelector("#caret");
-
+    const stage = document.getElementById("mp");
+    stage.classList.add("mp-block");
+    mpvar.caret = stage.querySelector("#caret");
     mpvar.camera.layers.enableAll();
-    if (!proxy) {
-      mpvar.camera.position.z = fov.basis * 0.78;
-      mpvar.renderer.setSize(fov.width, fov.height);
-      host.appendChild(domElement);
-      //mpvar.renderer.setClearColor(0x00ff00, 0);
-    }
 
-    // Helpers
-    const axes = new THREE.AxesHelper(99);
-    mpvar.scene.add(axes);
-    const gridHelper = new THREE.GridHelper(window.screen.width, 4, 0xd0d0d0, 0xf0f0f0);
-    gridHelper.rotateX(3.14 / 2);
-    gridHelper.position.set(window.screen.width / 2, -window.screen.width / 2, 0);
-    mpvar.scene.add(gridHelper);
-
-    // CSS3D
-    const css3d = document.getElementById("css3d");
+    // CSS3D overlay (needed in both standalone and proxy if native iframes/embeds are used)
+    const css3d = stage.querySelector("#css3d");
     mpvar.rendererCSS = new CSS3DRenderer();
     mpvar.rendererCSS.setSize(fov.width, fov.height);
     css3d.appendChild(mpvar.rendererCSS.domElement);
     css3d.querySelectorAll("div").forEach((el) => el.classList.add("mp-block"));
 
-    // Controls
-    const controls = new MapControls(mpvar.camera, domElement);
-    controls.screenSpacePanning = true;
-    controls.maxDistance = fov.basis * 8;
-    // center position
-    const halfHeight = -(fov.height / 2);
-    mpvar.camera.position.setY(halfHeight + 0.125);
-    controls.target.setY(halfHeight);
-    controls.update();
-    mpvar.controls = controls;
+    // Standalone-only scene helpers, camera framing, controls, lights, stats, & GUI
+    if (!proxy) {
+      mpvar.camera.position.z = fov.basis * 0.78;
+      mpvar.renderer.setSize(fov.width, fov.height);
+      stage.appendChild(domElement);
 
-    // Light
-    const light = new THREE.DirectionalLight(0xffffff, 4, 1024, 2);
-    light.position.set(0, 0, 128);
-    light.castShadow = true;
-    mpvar.scene.add(light);
+      const axes = new THREE.AxesHelper(99);
+      mpvar.scene.add(axes);
+      const gridHelper = new THREE.GridHelper(window.screen.width, 4, 0xd0d0d0, 0xf0f0f0);
+      gridHelper.rotateX(3.14 / 2);
+      gridHelper.position.set(window.screen.width / 2, -window.screen.width / 2, 0);
+      mpvar.scene.add(gridHelper);
 
-    // Events
+      const controls = new MapControls(mpvar.camera, domElement);
+      controls.screenSpacePanning = true;
+      controls.maxDistance = fov.basis * 8;
+      const halfHeight = -(fov.height / 2);
+      mpvar.camera.position.setY(halfHeight + 0.125);
+      controls.target.setY(halfHeight);
+      controls.update();
+      mpvar.controls = controls;
+
+      const light = new THREE.DirectionalLight(0xffffff, 4, 1024, 2);
+      light.position.set(0, 0, 128);
+      light.castShadow = true;
+      mpvar.scene.add(light);
+
+      window.stats = new Stats();
+      stage.appendChild(stats.dom);
+
+      mpvar.gui = new GUI();
+      mpvar.gui.domElement.classList.add("mp-native");
+
+      const fps = 1 / 60;
+      const ms = [0, fps / 4, fps / 2, fps, fps * 2, fps * 4, 125, 250, 333.3333, 500, 1000].map((n) => +n.toFixed(4));
+      const params = {
+        request: [["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"]],
+        selector: [["body", "main", "custom"]],
+        depth: [0, 32, 1],
+        inPolar: [3, 4, 0.5],
+        delay: [ms],
+        arc: [0, 1, 0.125],
+      };
+
+      for (const key in opt) {
+        const param = params[key] || [];
+        const controller = mpvar.gui.add(opt, key, ...param).listen();
+        controller.onChange((v) => {
+          if (key === "request") {
+            Utils.load(v, { io: "xml", node: "main" }).finally(() => mpos.mod.add());
+          } else if (key === "inPolar") {
+            mpvar.grade.inPolar = v;
+          } else if (key === "arc") {
+            Assets.warpLens.set(v);
+          } else if (key === "delay") {
+            const ms = (TTime.delay = v);
+            mpos.ux.reflow({ type: "delay", value: ms });
+          }
+        });
+      }
+    }
+
+    // Events (shared across standalone & proxy)
     const ux = mpos.ux;
-    // bitmask targets
     ux.raycast.raycaster.layers.set(2);
-
-    // window, scene, raycaster
-    controls.addEventListener("change", ux.render, false);
+    mpvar.controls?.addEventListener("change", ux.render, false);
 
     for (const ev of ["pointerdown", "pointermove", "click"]) domElement.addEventListener(ev, ux.event, false);
-
-    // User Events: window layout shift
     window.addEventListener("scroll", ux.reflow, false);
 
-    const callback = function (entries, observer) {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          observer.unobserve(entry.target);
-          ux.reflow(entry);
-        }
-      });
-    };
-
-    ux.oIntersect = new IntersectionObserver(callback, {
-      // relax view threshold
-      scrollMargin: "50% 25%",
-      threshold: [0.25, 0.5],
-    });
-
-    // detect for renderer, not graded DOMElement
-    mpos.ux.oResize = new ResizeObserver((entries) => ux.reflow({ type: "resize" }));
-    mpos.ux.oResize.observe(host);
-
-    // User Events: cloned CSS
-    //const cloneCSS = mp.querySelector("#css3d > div > div > div");
-    //domElement.addEventListener("input", ux.event, false);
-
-    window.stats = new Stats();
-    host.appendChild(stats.dom);
-
-    mpvar.gui = new GUI();
-    mpvar.gui.domElement.classList.add("mp-native");
-
-    const fps = 1 / 60;
-    const ms = [0, fps / 4, fps / 2, fps, fps * 2, fps * 4, 125, 250, 333.3333, 500, 1000].map((n) => +n.toFixed(4));
-    const params = {
-      request: [["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"]],
-      selector: [["body", "main", "custom"]],
-      depth: [0, 32, 1],
-      inPolar: [3, 4, 0.5],
-      delay: [ms],
-      arc: [0, 1, 0.125],
-    };
-
-    // GUI routes
-    for (const key in opt) {
-      const param = params[key] || [];
-      const controller = mpvar.gui.add(opt, key, ...param).listen();
-
-      controller.onChange((v) => {
-        if (key === "request") {
-          Utils.load(v, { io: "xml", node: "main" }).finally(() => {
-            mpos.mod.add();
-          });
-        } else if (key === "inPolar") {
-          mpvar.grade.inPolar = v;
-        } else if (key === "arc") {
-          mpvar.uCurve.value = v;
-        } else if (key === "delay") {
-          const ms = (TTime.delay = v);
-          ux.reflow({ type: "delay", value: ms });
-        } else if (key === "bloom") {
-          /*
-          mpvar.mat_shader.userData.nodeBloom.value = v ? 1 : 0;
-          const instanced = mpvar.grade?.atlas?.instanced;
-          if (!v && instanced?.instanceColor) {
-            const white = new THREE.Color(0xffffff);
-            for (let i = 0; i < instanced.count; i++) instanced.setColorAt(i, white);
-            instanced.instanceColor.needsUpdate = true;
+    ux.oIntersect = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            observer.unobserve(entry.target);
+            ux.reflow(entry);
           }
-            */
-        }
-      });
-    }
+        });
+      },
+      { scrollMargin: "50% 25%", threshold: [0.25, 0.5] },
+    );
+
+    ux.oResize = new ResizeObserver(() => ux.reflow({ type: "resize" }));
+    ux.oResize.observe(opts.host);
 
     mpvar.optDefaults = Object.freeze({
       depth: opt.depth,
@@ -353,37 +331,13 @@ const mpos = {
     });
 
     TTime.delay = opt.delay;
+    Assets.warpLens.set(mpvar.opt.arc);
+    Assets.warpLens.uCenter.value.set(fov.width / 2, -fov.height / 2, 0);
 
-    //  resolve(opts)
-    //  reject('err')
-    //})
-
-    //
-    // warp geometry vertex on curve
-    mpvar.uCurve = uniform(mpvar.opt.arc);
-    mpvar.uCenter = uniform(new THREE.Vector3(mpvar.fov.width / 2, -mpvar.fov.height / 2, 0));
-    // semi-circle
-    mpvar.warpLens = (() => {
-      const halfW = uniform(mpvar.fov.width * 0.5);
-      const dx = positionWorld.x.sub(mpvar.uCenter.x);
-      const u = clamp(dx.mul(mpvar.uCurve).div(halfW), float(-0.999), float(0.999));
-      const safeSqrt = float(1.0).sub(u.mul(u)).sqrt();
-      const zOffset = dx
-        .mul(dx)
-        .mul(mpvar.uCurve)
-        .div(halfW.mul(float(1.0).add(safeSqrt)));
-
-      const bentWorld = vec4(positionWorld.x, positionWorld.y, positionWorld.z.add(zOffset), 1.0);
-      return modelWorldMatrix.inverse().mul(bentWorld).xyz;
-    })();
-    [Assets.mat, Assets.mat_shape, Assets.mat_line, Assets.mat_shader].forEach((m) => {
-      m.positionNode = mpvar.warpLens;
-    });
-
-    // NOTE: no grade yet..?
-    console.log("init:", opt);
+    console.log("init:", proxy ? "proxy" : "standalone", opt);
     return opt;
   },
+
   mod: {
     precept: {
       // selectors match node
@@ -457,7 +411,7 @@ const mpos = {
           if (hooks && typeof hooks === "object") {
             if (hooks.opts) {
               Object.assign(mpvar.opt, hooks.opts);
-              if (mpvar.uCurve) mpvar.uCurve.value = mpvar.opt.arc;
+              Assets.warpLens.set(mpvar.opt.arc);
               TTime.delay = mpvar.opt.delay;
             }
             for (const phase of ["onBeforeRender", "onCompleteTree", "onCompleteLoader"]) {
@@ -761,6 +715,13 @@ const mpos = {
 
         document.querySelector("#mp #atlas").appendChild(atlas.canvas);
         mpvar.grade = grade;
+
+        // Apply optional world-space placement for proxy / embedded scenes
+        if (opts.dummy?.isObject3D) {
+          opts.dummy.updateMatrix();
+          grade.group.applyMatrix4(opts.dummy.matrix);
+        }
+
         if (mpvar.scene) mpvar.scene.add(grade.group);
         grade.wait = false;
       }
@@ -771,6 +732,7 @@ const mpos = {
       if (grade.major.scripts?.length) {
         for (const node of grade.major.scripts) this.precept.parse(node, grade);
         grade.major.scripts.length = 0;
+        Assets.warpLens.apply(grade.foreign);
       }
     },
     /**
@@ -791,17 +753,17 @@ const mpos = {
       if ("grade" in opts && !grade) return;
 
       if ("grade" in opts) {
-        const om = mpos.fnVar("omni", opts.selector, { grade });
+        const om = Utils.omni(opts.selector, { grade });
         opts.selector = om.terms[0];
         if (!opts.selector) return grade;
 
-        const m = mpos.fnVar("march", opts.selector, {});
+        const m = Utils.march(opts.selector);
         opts.zSlot = m.root;
         opts.depth = (opts.depth || grade.depth) + opts.zSlot;
       } else {
         if (mpvar.grade?.wait === Infinity) return mpvar.grade;
 
-        const om = mpos.fnVar("omni", opts.selector, { grade });
+        const om = Utils.omni(opts.selector, { grade });
         let element = om.terms[0];
         if (!element || (!!grade.wait && element.isSameNode(grade.el))) return;
 
@@ -834,7 +796,7 @@ const mpos = {
         queueMicrotask(() => {
           const onTree = mpvar.cache.get("onCompleteTree");
           if (onTree && grade.batch === mpvar.batch) {
-            const omni = mpos.fnVar("omni", "[data-idx]", { grade });
+            const omni = Utils.omni("[data-idx]", { grade });
             Object.values(onTree).forEach((fn) => fn(grade, omni));
           }
         });
@@ -1165,11 +1127,11 @@ const mpos = {
 
           // arc non-shader
           // NOTE: formula doesn't match shader or raycast
-          if (opt.arc !== 0 && rect.major !== "atlas") {
+          if (opt.arc !== 0 && obj.isCSS3DObject) {
             const { z: zOff, rotY } = Utils.arc(x);
             obj.position.setZ(z + zOff);
             obj.rotation.y = rotY;
-          } else if (opt.arc === 0 && rect.major !== "atlas") {
+          } else if (obj.isCSS3DObject) {
             obj.position.setZ(z);
             obj.rotation.y = 0;
           }
@@ -2293,21 +2255,20 @@ const mpos = {
             fov.height = container.offsetHeight;
             fov.basis = (fov.width + fov.height) / 2;
 
-            mpvar.uCenter.value.set(fov.width / 2, -fov.height / 2, 0);
-
-            camera.aspect = fov.width / fov.height;
-            if (camera.isOrthographicCamera) {
-              camera.left = fov.width / -2;
-              camera.right = fov.width / 2;
-              camera.top = fov.height / 2;
-              camera.bottom = fov.height / -2;
-              camera.position.x = window.innerWidth / 2;
+            Assets.warpLens.uCenter.value.set(fov.width / 2, -fov.height / 2, 0);
+            if (!mpvar.proxy) {
+              camera.aspect = fov.width / fov.height;
+              if (camera.isOrthographicCamera) {
+                camera.left = fov.width / -2;
+                camera.right = fov.width / 2;
+                camera.top = fov.height / 2;
+                camera.bottom = fov.height / -2;
+                camera.position.x = window.innerWidth / 2;
+              }
+              camera.updateProjectionMatrix();
+              controls?.update();
+              renderer.setSize(fov.width, fov.height);
             }
-
-            camera.updateProjectionMatrix();
-            controls.update();
-
-            renderer.setSize(fov.width, fov.height);
             rendererCSS.setSize(fov.width, fov.height);
 
             enqueue("resize");
@@ -2337,7 +2298,7 @@ const mpos = {
 
           if (step <= 8) {
             TTime.slow = step;
-            renderer.setPixelRatio(Math.max(0.25, TTime.quality * 0.5));
+            if (!mpvar.proxy) renderer.setPixelRatio(Math.max(0.25, TTime.quality * 0.5));
             if (opt.delay) mpos.ux.reflow({ type: "delay", value: rampMs });
           } else {
             // 3. drop frame excess (load, blur, dev console...)
@@ -2351,7 +2312,7 @@ const mpos = {
         TTime.slow = false;
 
         // restore dpr & immediately restart loop without dropping the wake frame
-        renderer.setPixelRatio(1); // or Utils.dpr()
+        if (!mpvar.proxy) renderer.setPixelRatio(1); // or Utils.dpr()
         if (opt.delay) mpos.ux.reflow({ type: "delay", value: opt.delay });
       }
 
@@ -2408,18 +2369,21 @@ const mpos = {
 
       // In mpos.ux.render (around line 1270):
       if (TTime.st.gate || typeof gate !== "boolean") {
-        scene.updateMatrixWorld();
-
-        if (mpvar.postProcessing?.isPostProcessing) {
-          mpvar.postProcessing.render();
+        if (mpvar.proxy) {
+          mpvar.grade?.group.updateMatrixWorld();
+          mpvar.grade?.foreign?.updateMatrixWorld();
         } else {
-          renderer.render(scene, camera);
+          scene.updateMatrixWorld();
+          if (mpvar.postProcessing?.isPostProcessing) {
+            mpvar.postProcessing.render();
+          } else {
+            renderer.render(scene, camera);
+          }
+          stats?.update();
         }
 
         grade?.hasCSS3D && rendererCSS.render(scene, camera);
-
         TTime.commit();
-        stats.update();
       }
 
       //requestAnimationFrame(this)
@@ -2438,8 +2402,9 @@ const mpos = {
 
         // NOTE: update queue > transforms > inPolar > raycast.events[atlas|other] > raycast (group > layer 2)
         if (grade && grade.wait !== Infinity) {
-          pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-          pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          const bounds = mpvar.renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - bounds.left) / bounds.width) * 2 - 1;
+          pointer.y = -((e.clientY - bounds.top) / bounds.height) * 2 + 1;
 
           raycaster.setFromCamera(pointer, camera);
 
@@ -2539,13 +2504,13 @@ const mpos = {
         const uxPure = e.type === "pointermove" && !rect.ux.u.has("phase");
         const uxIdle = e.type === "pointermove" && !rect.ux.u.size && !TTime.st.pingpong;
         const uxDeep = rect.minor === "native" && (rect.ux.u.size || rect.ux.o > 1);
-        if (uxDeep) controls.enablePan = false;
+        if (uxDeep && controls) controls.enablePan = false;
 
         uxLoss = !uxDeep && (uxPure || uxIdle);
       }
 
       if (uxPass || uxLoss || !rect.bound?.box) {
-        controls.enablePan = true;
+        if (controls) controls.enablePan = true;
         return;
       }
 
@@ -3280,7 +3245,9 @@ const Utils = Object.freeze({
    * @returns {{root:Number,slot:Number}} count ancestors and descendents
    */
   march: function (element, opts = {}) {
-    const { grade, opt } = opts.mpvar;
+    if (typeof element === "string") element = document.querySelector(element);
+    const { grade, opt } = opts.mpvar || mpvar;
+    const allow = (opts.precept || mpos.mod.precept).allow;
     const depth = grade?.depth || opts.depth || opt.depth;
 
     // z relative to root(s) and slot depth(s)
@@ -3289,7 +3256,7 @@ const Utils = Object.freeze({
     const m = { root: 0, slot: 0 };
     while (m.root < 32 && inner && inner.parentElement && !inner.isSameNode(outer)) {
       m.root++;
-      inner = inner.parentElement.closest(opts.precept.allow);
+      inner = inner.parentElement.closest(allow);
     }
 
     m.slot = depth - m.root;
@@ -3298,11 +3265,12 @@ const Utils = Object.freeze({
   },
   /**
    * Add a helper to visualize raymarch fundamentals in development
-   * @param {HTMLElement} element parent to append chains
+   * @param {(HTMLElement|String)} element parent element or CSS selector to append chains element parent to append chains
    * @param {Object} opts link count and symbol to append on last
    * @returns {HTMLElement} nested mp nodes
    */
   chain: function (element, opts = {}) {
+    if (typeof element === "string") element = document.querySelector(element);
     // chain of elements to count
     let nodeName = opts.nodeName || "mp";
     let chains = document.createElement(nodeName);
@@ -3427,15 +3395,18 @@ const Utils = Object.freeze({
    * @param {{io:String,node:Object}} opts io mode and node target
    * @returns {Promise} response
    */
+  /**
+   * Load to or from a resource, or poll for object key
+   * @param {(String|Object)} packet data resource
+   * @param {{io?:String,node:Object,attribute?:String,timeout?:Number,interval?:Number}} opts io mode and node target
+   * @returns {Promise<any>} response
+   */
   load: function (packet, opts = {}) {
-    // media io
     if (!opts.node) {
-      const err = ["NO OPTS NODE", packet, opts];
-      return opts.reject ? opts.reject(err) : Promise.reject(err);
+      return Promise.reject(["NO OPTS NODE", packet, opts]);
     }
 
     if (opts.io === "xml") {
-      // document fragment
       return fetch(`${import.meta.env.BASE_URL}${packet}`)
         .then((response) => response.text())
         .then(async (html) => {
@@ -3445,17 +3416,21 @@ const Utils = Object.freeze({
         .catch((error) => {
           console.error("fetch error:", error);
         });
-    } else if (opts.io === "src") {
-      // offscreen quad
-      opts.node.onload = (e) => opts.resolve(e);
-      opts.node.onerror = (e) => opts.reject(e);
-      opts.node.setAttribute(opts.attribute, packet);
-    } else {
+    }
+
+    return new Promise((resolve, reject) => {
+      if (opts.io === "src") {
+        opts.node.onload = resolve;
+        opts.node.onerror = reject;
+        opts.node.setAttribute(opts.attribute, packet);
+        return;
+      }
+
       const resolveTarget = () => (typeof opts.node === "string" ? (opts.mpvar?.grade || mpvar.grade)?.rects.get(opts.node) : opts.node);
 
       const immediate = resolveTarget()?.[packet];
       if (immediate !== undefined && immediate !== null) {
-        opts.resolve(immediate);
+        resolve(immediate);
         return;
       }
 
@@ -3465,13 +3440,13 @@ const Utils = Object.freeze({
         const val = target?.[packet];
         if (val !== undefined && val !== null) {
           clearInterval(poll);
-          opts.resolve(val);
+          resolve(val);
         } else if (performance.now() >= deadline) {
           clearInterval(poll);
-          opts.reject?.(new Error(`load timeout: ${packet}`));
+          reject(new Error(`load timeout: ${packet}`));
         }
       }, opts.interval ?? 50);
-    }
+    });
   },
 
   /**
@@ -3572,10 +3547,10 @@ const Utils = Object.freeze({
     return array;
   },
   arc: function (x) {
-    const { opt, fov, uCenter } = mpvar;
+    const { opt, fov } = mpvar;
     if (!opt.arc) return { z: 0, rotY: 0 };
     const halfW = fov.width * 0.5;
-    const dx = x - uCenter.value.x;
+    const dx = x - Assets.warpLens.uCenter.value.x;
     const u = Math.max(-0.999, Math.min(0.999, (dx * opt.arc) / halfW));
     const z = (dx * dx * opt.arc) / (halfW * (1 + Math.sqrt(1 - u * u)));
     return { z, rotY: -Math.asin(u) };
@@ -3584,158 +3559,158 @@ const Utils = Object.freeze({
    * Dispose of uncached resources in DOM and THREE
    * @returns {Promise<string>} complete
    */
-  // In Utils:
-  // In Utils (no new keys added to Utils):
-  end: (() => {
-    function dispose(obj) {
-      if (!obj) return;
-      if (obj.animate?.gif) {
-        obj.animate.gif = obj.animate.gifCtx = obj.animate.cache = null;
-      }
-      const isCached = Boolean(obj.userData?.cache);
-      if (!isCached && obj.geometry && !obj.geometry.userData?.cache) {
-        obj.geometry.dispose();
-      }
-      if (obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) {
-          if (!mat || mat.userData?.cache) continue;
-          for (const val of Object.values(mat)) {
-            if (val?.isTexture && !val.userData?.cache) val.dispose();
+  end: function end(grade = mpvar.grade, mode = "grade", target) {
+    switch (mode) {
+      case "dispose": {
+        const root = target ?? grade;
+        root?.traverse?.((obj) => {
+          if (obj.userData?.cache) return;
+          if (typeof obj.dispose === "function") return obj.dispose();
+
+          if (obj.geometry && !obj.geometry.userData?.cache) {
+            obj.geometry.dispose();
           }
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const mat of mats) {
+              if (!mat) continue;
+              const nodeAtlas = mat.userData?.nodeAtlas;
+              if (nodeAtlas?.value?.isTexture && !nodeAtlas.value.userData?.cache) {
+                nodeAtlas.value.dispose();
+              }
+              if (mat.userData?.cache) continue;
+              for (const val of Object.values(mat)) {
+                if (val?.isTexture && !val.userData?.cache) val.dispose();
+              }
+              mat.dispose();
+            }
+          }
+        });
+        return Promise.resolve("disposed");
+      }
 
-          const nodeAtlas = mat.userData.nodeAtlas;
-          if (nodeAtlas?.value.isTexture && !nodeAtlas?.value.userData?.cache) nodeAtlas.value.dispose();
+      case "revoke": {
+        if (!grade) return Promise.resolve("no grade");
 
-          mat.dispose();
+        const targets = target !== undefined ? [typeof target === "object" ? target.idx : target] : grade.major.revoke;
+
+        for (const idx of targets) {
+          if (idx === undefined || idx === null) continue;
+          const key = idx.toString();
+          const r = grade.rects.get(key);
+          if (r) {
+            if (r.obj) {
+              if (r.obj.isCSS3DObject) r.obj.element?.remove();
+              Utils.end(null, "dispose", r.obj);
+              r.obj.removeFromParent();
+              r.obj = null;
+            }
+            if (r.uv?.w && grade.atlas?.ctx) {
+              const mm = grade.atlas.uv[r.uv.mip];
+              if (mm && !r.uv.sharedKey) grade.atlas.ctx.clearRect(r.uv.x, r.uv.y, mm.map, mm.map);
+              r.uv.w = 0;
+              r.uv.slots = null;
+            }
+            r.el?.removeAttribute("data-idx");
+          }
+          grade.major.atlas.delete(key);
+          grade.major.other.delete(key);
+          grade.rects.delete(key);
         }
+
+        if (target === undefined) grade.major.revoke.clear();
+        return Promise.resolve("revoked");
+      }
+
+      case "init": {
+        mpos.ux.oIntersect?.disconnect();
+        mpos.ux.oResize?.disconnect();
+        mpos.ux.timers.clear("delay");
+        mpvar.worker?.terminate();
+        mpvar.gui?.destroy();
+        window.stats?.dom?.remove();
+        document.getElementById("mp")?.remove();
+        if (!mpvar.proxy) mpvar.renderer?.dispose();
+        mpvar.cache.clear();
+        Assets.warpLens.set(0);
+        Assets.warpLens.uCenter.value.set(window.innerWidth / 2, -window.innerHeight / 2, 0);
+        // falls through to full "grade" cleanup
+      }
+
+      case "grade":
+      default: {
+        if (grade) grade.wait = false;
+        grade?.abort?.abort();
+
+        for (const [key, entry] of mpvar.cache) {
+          if (key.startsWith("foreign_")) {
+            try {
+              entry.unload?.();
+            } catch (err) {
+              console.warn("unload:", key, err);
+            }
+            mpvar.cache.delete(key);
+          }
+        }
+
+        for (const phase of ["onBeforeRender", "onCompleteTree", "onCompleteLoader"]) {
+          const bucket = mpvar.cache.get(phase);
+          if (bucket) {
+            for (const k of Object.keys(bucket)) delete bucket[k];
+          }
+        }
+
+        mpvar.postProcessing?.dispose?.();
+        mpvar.postProcessing = null;
+
+        const roots = [grade?.foreign, grade?.group].filter(Boolean);
+        if (!roots.length && mpvar.scene) {
+          roots.push(...mpvar.scene.children.filter((obj) => obj.isGroup));
+        }
+        for (const root of roots) {
+          Utils.end(null, "dispose", root);
+          root.removeFromParent();
+        }
+
+        if (mpvar.optDefaults) {
+          Object.assign(mpvar.opt, mpvar.optDefaults);
+          Assets.warpLens.set(mpvar.opt.arc);
+          TTime.delay = mpvar.opt.delay;
+        }
+
+        if (grade?.el?.querySelectorAll) {
+          grade.el.querySelectorAll("[data-idx]").forEach((el) => el.removeAttribute("data-idx"));
+          grade.el.removeAttribute("data-idx");
+        }
+
+        if (grade) {
+          mpvar.rendererCSS?.domElement.querySelectorAll(`[data-batch="${grade.batch}"]`).forEach((el) => el.remove());
+          grade.atlas?.canvas?.remove?.();
+          grade.atlas?.drain?.queue.clear();
+          grade.atlas?.shared?.clear();
+          for (const k of ["atlas", "other", "queue", "revoke"]) grade.major[k].clear();
+          grade.major.text = new WeakMap();
+          grade.rects.clear();
+          grade.hasCSS3D = false;
+          grade.capture.hover = grade.capture.active = grade.capture.focus = null;
+        }
+
+        if (grade === mpvar.grade) mpvar.grade = null;
+
+        mpos.mod.precept.simhash.oMutate?.disconnect();
+        mpos.ux.timers.clear("reflow");
+
+        Utils.diffs.capture.hover = Utils.diffs.capture.active = Utils.diffs.capture.focus = null;
+
+        const { events } = mpos.ux.raycast;
+        events.atlas.length = 0;
+        events.other.clear();
+        events.synthetic.rect = events.synthetic.uv = null;
+
+        return Promise.resolve("clear");
       }
     }
-
-    return function end(grade = mpvar.grade, mode = "grade", target) {
-      const { scene } = mpvar;
-
-      switch (mode) {
-        case "revoke": {
-          if (!grade) return Promise.resolve("no grade");
-
-          // Support either an explicit single rect/idx target OR the batch grade.major.revoke Set
-          const targets = target !== undefined ? [typeof target === "object" ? target.idx : target] : grade.major.revoke;
-
-          for (const idx of targets) {
-            if (idx === undefined || idx === null) continue;
-            const key = idx.toString();
-            const r = grade.rects.get(key);
-            if (r) {
-              if (r.obj) {
-                if (r.obj.isCSS3DObject) r.obj.element?.remove();
-                r.obj.traverse(dispose);
-                r.obj.removeFromParent();
-                r.obj = null;
-              }
-              if (r.uv?.w && grade.atlas?.ctx) {
-                const mm = grade.atlas.uv[r.uv.mip];
-                if (mm && !r.uv.sharedKey) grade.atlas.ctx.clearRect(r.uv.x, r.uv.y, mm.map, mm.map);
-                r.uv.w = 0;
-                r.uv.slots = null;
-              }
-              r.el?.removeAttribute("data-idx");
-            }
-            grade.major.atlas.delete(key);
-            grade.major.other.delete(key);
-            grade.rects.delete(key);
-          }
-
-          if (target === undefined) grade.major.revoke.clear();
-          return Promise.resolve("revoked");
-        }
-
-        case "init": {
-          mpos.ux.oIntersect?.disconnect();
-          mpos.ux.oResize?.disconnect();
-          mpos.ux.timers.clear("delay");
-          mpvar.worker?.terminate();
-          mpvar.gui?.destroy();
-          window.stats?.dom?.remove();
-          document.getElementById("mp")?.remove();
-          mpvar.renderer?.dispose();
-          mpvar.cache.clear();
-          // falls through to full "grade" cleanup below
-        }
-
-        case "grade":
-        default: {
-          if (grade) grade.wait = false;
-          // 1. Abort template timers/listeners & run foreign unload hooks stored in mpvar.cache
-          grade?.abort?.abort();
-
-          for (const [key, entry] of mpvar.cache) {
-            if (key.startsWith("foreign_")) {
-              try {
-                entry.unload?.();
-              } catch (err) {
-                console.warn("unload:", key, err);
-              }
-              mpvar.cache.delete(key);
-            }
-          }
-
-          for (const phase of ["onBeforeRender", "onCompleteTree", "onCompleteLoader"]) {
-            const bucket = mpvar.cache.get(phase);
-            if (bucket) {
-              for (const k of Object.keys(bucket)) delete bucket[k];
-            }
-          }
-
-          mpvar.postProcessing?.dispose?.();
-          mpvar.postProcessing = null;
-
-          const roots = [grade?.foreign, grade?.group].filter(Boolean);
-          if (!roots.length && scene) roots.push(...scene.children.filter((obj) => obj.isGroup));
-          for (const root of roots) {
-            root.traverse(dispose);
-            root.removeFromParent();
-          }
-
-          // 3. Restore baseline mpvar.opt so previous template overrides don't bleed forward
-          if (mpvar.optDefaults) {
-            Object.assign(mpvar.opt, mpvar.optDefaults);
-            if (mpvar.uCurve) mpvar.uCurve.value = mpvar.opt.arc;
-            TTime.delay = mpvar.opt.delay;
-          }
-
-          if (grade?.el?.querySelectorAll) {
-            grade.el.querySelectorAll("[data-idx]").forEach((el) => el.removeAttribute("data-idx"));
-            grade.el.removeAttribute("data-idx");
-          }
-          if (grade) {
-            mpvar.rendererCSS?.domElement.querySelectorAll(`[data-batch="${grade.batch}"]`).forEach((el) => el.remove());
-            grade.atlas?.canvas?.remove?.();
-            grade.atlas?.drain?.queue.clear();
-            grade.atlas?.shared?.clear();
-            for (const k of ["atlas", "other", "queue", "revoke"]) grade.major[k].clear();
-            grade.major.text = new WeakMap();
-            grade.rects.clear();
-            grade.hasCSS3D = false;
-            grade.capture.hover = grade.capture.active = grade.capture.focus = null;
-          }
-
-          mpos.mod.precept.simhash.oMutate?.disconnect();
-          mpos.ux.timers.clear("reflow");
-
-          const { diffs } = Utils;
-          diffs.capture.hover = diffs.capture.active = diffs.capture.focus = null;
-
-          const { events } = mpos.ux.raycast;
-          events.atlas.length = 0;
-          events.other.clear();
-          events.synthetic.rect = events.synthetic.uv = null;
-
-          return Promise.resolve("clear");
-        }
-      }
-    };
-  })(),
+  },
 
   /**
    * Resize dimensions to constrain long edge
