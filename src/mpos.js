@@ -99,6 +99,7 @@ const Precept = Object.seal({
       observe(grade) {
         Precept.simhash.oMutate?.disconnect();
         Precept.simhash.oMutate = new MutationObserver((mutations) => {
+          if (!Props.opt.delay) return;
           for (let i = 0; i < mutations.length; i++) {
             const target = mutations[i].target.nodeType === 3 ? mutations[i].target.parentElement : mutations[i].target;
             if (target?.closest?.("#mp, .lil-gui")) continue;
@@ -412,7 +413,8 @@ const View = Object.freeze(
               Assets.warpLens.set(v);
             } else if (key === "delay") {
               const ms = (TTime.delay = v);
-              UX.reflow({ type: "delay", value: ms });
+              if (!ms) UX.timers.clear("delay");
+              else UX.reflow({ type: "delay", value: ms });
             }
           });
         }
@@ -1548,9 +1550,9 @@ const Mod = {
             }
           }
 
-          if (!newTween && ux.u.has("tween")) {
-            if (!ux.u.has("phase") && !TTime.st.pingpong) ux.u.delete("tween");
-          } else if (newTween && !ux.u.has("tween")) {
+          if (!newTween && !hasTween && ux.u.has("tween")) {
+            if (!ux.u.has("phase")) ux.u.delete("tween");
+          } else if ((newTween || hasTween) && !ux.u.has("tween")) {
             ux.u.add("tween");
           }
 
@@ -1562,9 +1564,12 @@ const Mod = {
           // Persist active tween & mouseleave phase unset across frames
           const isPhaseNow = ux.u.has("phase");
           if (!isPhaseNow && entry.wasPhase) {
-            ux.o++; // Force 1 clean unset pass on mouseleave
+            ux.o++;
+            ux.u.add("phase");
+            if (TTime.st.gate) entry.wasPhase = false; // hold unset pulse until a gate tick guarantees atlas repaint
+          } else {
+            entry.wasPhase = isPhaseNow;
           }
-          entry.wasPhase = isPhaseNow;
           entry.hasTween = Boolean(hasTween || newTween);
 
           rDiffs.bound = {
@@ -1575,8 +1580,8 @@ const Mod = {
           };
 
           // Propagate child/parent cascade flag down to descendants in this top-down pass
-          if (parentRect?.bloom?.mask & (Bloom.F_PUSH | Bloom.F_XFORM)) {
-            rect.bloom.mask |= Bloom.F_PUSH;
+          if (parentRect?.bloom?.mask & Bloom.F_XFORM) {
+            rect.bloom.mask |= Bloom.F_XFORM;
           }
           Bloom.classify(rect);
           if (rect.bloom?.mask & Bloom.F_PUSH) ux.u.add("tween");
@@ -1959,8 +1964,9 @@ const Mod = {
         this.rate(grade, step);
       }
 
+      // In Mod.step.sync:
       const drain = (grade.atlas.drain ||= { queue: new Set() });
-      if (step.sync === 0 || step.basePaint || drain.queue.size || reflow || TTime.st.gate) {
+      if (step.sync === 0 || step.basePaint || (drain.queue.size && (TTime.st.gate || TTime.st.pingpong)) || reflow || TTime.st.gate) {
         this.atlas(grade, step);
       }
 
@@ -1984,18 +1990,21 @@ const Mod = {
 
         const gate = step.sync === 0 || (step.queue.has("delay") && TTime.st.gate) || (step.queue.has("scroll") && TTime.st.pingpong);
 
+        // In Mod.step.rate (around line 900):
         const root = grade.el.parentElement;
         if (root && (TTime.st.gate || step.queue.has("scroll"))) {
           for (const key of ["hover", "active", "focus"]) {
-            const hits = [...root.querySelectorAll(`[data-idx]:${key}`)].filter((el) => el !== document.body);
-            grade.capture[key] = hits[hits.length - 1] || null;
+            const set = (grade.capture[key] ||= new Set());
+            set.clear();
+            for (const el of root.querySelectorAll(`[data-idx]:${key}`)) {
+              if (el !== document.body) set.add(el);
+            }
           }
         }
 
         const fuseOpen = !TTime.st.flush.fuse;
-        const dirtyBroad = Boolean(fuseOpen || gate);
+        const dirtyBroad = Boolean(fuseOpen || step.sync === 0 || TTime.st.gate || (step.queue.has("scroll") && TTime.st.pingpong));
         let keyed = false;
-
         const isLayoutShift = step.sync === 0 || step.queue.has("scroll") || step.queue.has("resize");
 
         for (const [idx, rect] of grade.rects) {
@@ -2009,7 +2018,7 @@ const Mod = {
           const { ux } = rect;
 
           const wasPolar = rect.inFovea();
-          const phase = ux.u.has("phase") || rect.el === grade.capture.hover || rect.el === grade.capture.focus || rect.el === grade.capture.active;
+          const phase = ux.u.has("phase") || grade.capture.hover?.has(rect.el) || grade.capture.focus?.has(rect.el) || grade.capture.active?.has(rect.el);
 
           // Skip getBoundingClientRect() on settled off-screen rects between scroll/resize/fuse sweeps
           if (!wasPolar && !fuseOpen && !isLayoutShift && !phase && rect.frame >= 0 && !rect.css.simhash) {
@@ -2031,22 +2040,12 @@ const Mod = {
             continue;
           }
 
-          const unpainted = inPolar && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED) && !(rect.state & Rect.ST_DIRTY);
-          const boundaryCrossed = wasPolar !== inPolar;
-          const dirtyIn = dirtyBroad || boundaryCrossed || rect.frame < 0 || unpainted || (inPolar && phase);
-          if (!dirtyIn) {
-            rect.frame = step.frame;
-            continue;
-          }
-
-          // Pre-qualify before set.css: skip set.css on genuinely idle rects between fuse sweeps
+          // In Mod.step.rate (around line 932):
           const entry = Mod.set.css.scratch?.cache.get(rect);
-          if (!Bloom.preQualify(rect, grade, fuseOpen, boundaryCrossed, phase, entry)) {
+          const boundaryCrossed = wasPolar !== inPolar;
+          const unpainted = inPolar && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED) && !(rect.state & Rect.ST_DIRTY);
+          if (!unpainted && !Bloom.shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry })) {
             rect.frame = step.frame;
-            if (unpainted) {
-              step.basePaint = true;
-              step.queue.add(idx);
-            }
             continue;
           }
 
@@ -2061,8 +2060,9 @@ const Mod = {
           }
 
           // Bloom children to enqueue interval, for props like inPolar, ux.u.size (tween)
+          // In Mod.step.rate (around line 947):
           let push_child = push_bloom.get(rect);
-          if (fuseOpen && inPolar && rect.el !== document.body) {
+          if ((fuseOpen || !push_child) && inPolar && rect.el !== document.body && (rect.minor === "poster" || rect.minor === "native")) {
             const child = rect.el.querySelectorAll(push_select);
 
             if (!push_child) {
@@ -2072,7 +2072,7 @@ const Mod = {
               push_child.clear();
             }
 
-            let max_depth = 16;
+            let max_depth = 64;
             for (const node_capt of child) {
               if (max_depth-- > 0) {
                 const idx_capt = node_capt.dataset["idx"];
@@ -2086,6 +2086,7 @@ const Mod = {
               }
             }
           }
+          if (entry) entry.hasPushChild = Boolean(push_child?.size);
 
           // smokeTerm: gate child propagation wave
           if (push_child && push_child.size && TTime.st.gate && inPolar) {
@@ -2121,7 +2122,8 @@ const Mod = {
       {
         scratch: {
           push_bloom: new WeakMap(),
-          push_select: [[":scope > [data-idx], :scope > [data-idx] > [data-idx]"], [" :scope :is(mp, div, p, ul, ol, li, table, form, img, span, details)"]].join(","),
+          push_select: ":scope > [data-idx], :scope > [data-idx] > [data-idx], :scope :not([data-idx])",
+          // push_select: [[":scope > [data-idx], :scope > [data-idx] > [data-idx]"], [" :scope :is(mp, div, p, ul, ol, li, table, form, img, span, details)"]].join(","),
         },
       },
     ),
@@ -2142,27 +2144,41 @@ const Mod = {
       let pendingInBatch = 0;
       const fuseOpen = !TTime.st.flush.fuse;
 
-      // In Mod.step.atlas -> bprop(rect):
+      // In Mod.step.atlas:
+      const isContent = (rect) => rect.minor === "poster" || rect.minor === "native";
       function bprop(rect) {
-        const hasDelta = rect.requeue || rect.ux.u.has("phase") || rect.ux.u.has("tween") || rect.ux.o > 0;
+        const hasDelta = (rect.state & Rect.ST_REQUEUE) !== 0 || rect.ux.u.has("phase") || rect.ux.u.has("tween") || rect.ux.o > 0;
         if (rect.state & Rect.ST_DIRTY) {
-          if (hasDelta) rect.requeue = true;
+          if (hasDelta) rect.state |= Rect.ST_REQUEUE;
           return false;
         }
         if (!(rect.state & Rect.ST_PAINTED)) return true;
-        if (!rect.inFovea()) return false;
+        if (!rect.inFovea() || !hasDelta) return false;
         if (rect.lod === 2 && TTime.quality < 0.5 && rect.ux.u.has("tween") && rect.ux.u.size === 1) return false;
-        if (!hasDelta) return false;
 
-        return rect.inPolar >= grade.inPolar || rect.ux.u.has("phase") || (rect.inFovea() && TTime.st.pingpong) || fuseOpen;
+        // Relegate passive self/child boxes to flush.fuse sweeps or active :phase
+        if (!isContent(rect) && !rect.ux.u.has("phase") && !fuseOpen) return false;
+
+        const inCore = rect.inPolar >= grade.inPolar;
+        return rect.ux.u.has("phase") || (inCore && TTime.st.pingpong) || fuseOpen;
       }
+
+      // Tier 0: active :phase or unpainted initial spawn
+      // Tier 1: core viewport composite/animation (aged ST_REQUEUE beats fresh same-tier)
+      // Tier 2: bleed viewport or passive self/child background sweep
+      const prioOf = (rect) => {
+        if (rect.ux.u.has("phase") || !(rect.state & Rect.ST_PAINTED)) return 0;
+        if (isContent(rect) && rect.inPolar >= grade.inPolar) {
+          return rect.state & Rect.ST_REQUEUE ? 1 : 2;
+        }
+        return 3;
+      };
 
       const candidates = [];
       for (const idx of step.queue) {
         const rect = grade.rects.get(idx);
         if (rect?.uv?.mip && bprop(rect)) {
-          const prio = rect.ux.u.has("phase") || !(rect.state & Rect.ST_PAINTED) ? 0 : 1;
-          candidates.push({ rect, prio });
+          candidates.push({ rect, prio: prioOf(rect) });
         }
       }
       candidates.sort((a, b) => a.prio - b.prio || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0));
@@ -2174,11 +2190,11 @@ const Mod = {
       for (let c = 0; c < totalBatch; c++) {
         const { rect } = candidates[c];
         if (drain.active >= MAX_IN_FLIGHT) {
-          rect.requeue = true;
+          rect.state |= Rect.ST_REQUEUE;
           drain.queue.add(rect.idx);
           continue;
         }
-        rect.requeue = false;
+        rect.state &= ~Rect.ST_REQUEUE;
 
         const uv = rect.uv;
         const sKey = Precept.simhash.key(rect, uv.mip);
@@ -2285,9 +2301,9 @@ const Mod = {
           if (done) return;
           done = true;
           rect.state &= ~Rect.ST_DIRTY;
-          if (rect.requeue) {
-            rect.requeue = false;
-            rect.ux.o++;
+          if (rect.state & Rect.ST_REQUEUE) {
+            rect.state &= ~Rect.ST_REQUEUE;
+            drain.queue.add(rect.idx);
           }
           drain.active = Math.max(0, drain.active - 1);
           if (painted && gen === atlas.gen) {
@@ -2793,6 +2809,7 @@ class Rect {
   static ST_PAINTED = 1 << 2;
   static ST_DIRTY = 1 << 3;
   static ST_REVOKED = 1 << 4;
+  static ST_REQUEUE = 1 << 5;
 
   inFovea = function (grade = Props.grade) {
     return this.inPolar + 0.5 >= grade.inPolar;
@@ -3252,6 +3269,25 @@ const Bloom = Object.freeze({
     }
     nodeBloom.value = enabled ? 1 : 0;
   },
+
+  // In Bloom:
+  shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry }) {
+    if (fuseOpen || boundaryCrossed || phase || rect.frame < 0) return true;
+    if (rect.state & Rect.ST_REQUEUE || rect.css.simhash || rect.ux.o > 0 || rect.ux.u.size > 0) return true;
+    if (entry?.hasTween || entry?.wasPhase || entry?.hasPushChild) return true;
+
+    const b = rect.bloom;
+    if (b && (b.code !== Bloom.NONE || (b.mask & (Bloom.F_PUSH | Bloom.F_XFORM)) !== 0)) return true;
+
+    // Parent layout/transform cascade (table resize -> cells)
+    const parentRect = entry?.parentEl ? grade.rects.get(entry.parentEl.dataset.idx) : null;
+    if (parentRect?.bloom?.mask & Bloom.F_XFORM) return true;
+
+    // Live bound delta (drag-resize, inner scroll)
+    const cur = rect.bound,
+      prev = rect.diffs.bound;
+    return Boolean(cur && prev && (cur.left !== prev.left || cur.top !== prev.top || cur.width !== prev.width || cur.height !== prev.height));
+  },
 });
 
 const Utils = Object.freeze({
@@ -3549,19 +3585,16 @@ const Utils = Object.freeze({
         // NOTE: if position overflows scrollOffset, canvas may not draw
         differ = style.zIndex >= 9 && (style.position === "fixed" || style.position === "absolute");
       } else if (type === "phase" && rect.css) {
-        // NOTE: get :pseudo capture once per frame for all rects
         let capture = opts.capture;
         if (!capture) {
-          // deepest :pseudo match cache ref (to avoid per-element / per-frame)
-          const root = rect.el.parentElement || document.body; // NOTE: document.body is excessive, but may prevent error in a loop
+          const root = rect.el.parentElement || document.body;
           capture = diffs.capture;
-          capture.hover = root.querySelector(":hover:not(:has(:hover))");
-          capture.active = root.querySelector(":active:not(:has(:active))");
-          capture.focus = root.querySelector("[data-idx]:focus");
+          capture.hover = new Set(root.querySelectorAll(":hover"));
+          capture.active = new Set(root.querySelectorAll(":active"));
+          capture.focus = new Set(root.querySelectorAll("[data-idx]:focus"));
         }
 
-        // NOTE: pseudo (or unset prior frame) enqueued for atlas
-        differ = rect.major === "atlas" && rect.minor !== "child" && (rect.el === capture.hover || rect.el === capture.active || rect.el === capture.focus);
+        differ = rect.major === "atlas" && rect.minor !== "child" && (capture.hover?.has(rect.el) || capture.active?.has(rect.el) || capture.focus?.has(rect.el));
       }
 
       //

@@ -3,7 +3,7 @@
  * @author KuThPa
  */
 
-import { Mod, Props, Utils, Assets } from "./mpos.js";
+import { Mod, Props, Rect, Utils, Assets } from "./mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 
@@ -27,7 +27,7 @@ const MIMES = Object.freeze({
 const MIME_PATTERN = new RegExp(`\\.(${Object.values(MIMES).flat().join("|")})(?=\\?|$)`, "i");
 
 //let _SDF = null;
-let _OPENCV = await window.cv();
+let _OPENCV = null;
 
 /**
  * Match mime to Loader, hook, and fit resource
@@ -51,7 +51,7 @@ const doLoad = async function (rect, dummy) {
    * Unified Asset Tail Finalizer Hook
    */
   const finalizeAsset = (obj3d, ext) => {
-    if (grade.batch !== Props.batch || rect.revoke) {
+    if (grade.batch !== Props.batch || rect.state & Rect.ST_REVOKED) {
       Utils.end(obj3d, "dispose");
       return;
     }
@@ -313,7 +313,9 @@ const doLoad = async function (rect, dummy) {
         }
         if (!asset.data) Mod.set.cache(asset, uri, data);
       }
-      if (loader.hasOwnProperty("dispose")) loader.dispose();
+
+      loader.dracoLoader?.dispose?.();
+      if (typeof loader.dispose === "function") loader.dispose();
     }
   }
 };
@@ -321,8 +323,13 @@ const doLoad = async function (rect, dummy) {
 /**
  * OpenCV: image > kmeans > exclusive nearest-centroid > contours > shapes
  */
-const OPENCVLoader = function (image, group, dummy, onAfter) {
-  const cv = _OPENCV;
+const OPENCVLoader = async function (image, group, dummy, onAfter) {
+  const cv = (_OPENCV ||= window.cv ? await window.cv() : null);
+  if (!cv) {
+    onAfter?.(null, "NONE");
+    return;
+  }
+
   const toDelete = [];
   const track = (mat) => (toDelete.push(mat), mat);
   let centroids = [];
@@ -820,6 +827,7 @@ class SDFLoader extends THREE.Mesh {
     shared.glyphs.set(xml, { pending: true });
 
     let img = new Image();
+    img.addEventListener("error", () => shared.glyphs.delete(xml), { once: true });
     img.addEventListener(
       "load",
       () => {
