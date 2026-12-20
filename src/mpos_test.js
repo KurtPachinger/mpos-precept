@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { mpos, mpvar, Rect, Assets, TTime, Utils } from "./mpos.js";
+import { Mod, UX, Props, Rect, Assets, TTime, Utils } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
 const TEMPLATES = ["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"];
@@ -17,8 +17,8 @@ function mulberry32(seed = 1337) {
 
 const mkStats = () => {
   const z = () => Object.fromEntries(KEYS.map((k) => [k, 0]));
-  const inst = mpvar.grade?.atlas?.instanced,
-    uv = mpvar.grade?.atlas?.uvOffset;
+  const inst = Props.grade?.atlas?.instanced,
+    uv = Props.grade?.atlas?.uvOffset;
   const tex = Assets.mat_shader?.userData?.t;
   return {
     t0: performance.now(),
@@ -57,7 +57,7 @@ let st = mkStats(),
   origFocus = null;
 
 function sample(elap, k) {
-  const g = mpvar.grade,
+  const g = Props.grade,
     t = TTime;
   if (!t) return;
   if (k === "sync") {
@@ -239,15 +239,15 @@ const doTest = {
       origFocus = document.hasFocus.bind(document);
       document.hasFocus = () => true;
       if (TTime) TTime.slow = false;
-      mpvar.renderer?.setPixelRatio?.(1);
+      Props.renderer?.setPixelRatio?.(1);
     } else if (!on && origFocus) {
       document.hasFocus = origFocus;
       origFocus = null;
     }
   },
   spawnFlood(count = 500) {
-    const root = mpvar.grade?.el || document.querySelector("main");
-    if (!root || !mpvar.grade) return;
+    const root = Props.grade?.el || document.querySelector("main");
+    if (!root || !Props.grade) return;
     document.getElementById("mp-flood-host")?.remove();
 
     const host = document.createElement("div");
@@ -268,7 +268,7 @@ const doTest = {
       host.appendChild(card);
     }
     root.appendChild(host);
-    mpos.mod.add(host, { grade: mpvar.grade });
+    Mod.view.add(host, { grade: Props.grade });
   },
   startChaos(seed = this.ui.seed) {
     this.stopChaos();
@@ -293,24 +293,24 @@ const doTest = {
   },
   attach() {
     if (this.active) this.restore();
-    ["sync", "rate", "atlas", "transforms"].forEach((k) => wrap(mpos.step, k));
-    ["css", "box"].forEach((k) => wrap(mpos.set, k));
-    wrap(mpos.ux, "render");
+    ["sync", "rate", "atlas", "transforms"].forEach((k) => wrap(Mod.step, k));
+    ["css", "box"].forEach((k) => wrap(Mod.set, k));
+    wrap(UX, "render");
     this.active = true;
     this.reset(false);
     this.attachGui();
     return this;
   },
   attachGui() {
-    if (!mpvar.gui) return setTimeout(() => this.attachGui(), 250);
+    if (!Props.gui) return setTimeout(() => this.attachGui(), 250);
     if (this.guiFolder) this.guiFolder.destroy();
-    const f = mpvar.gui.addFolder("Tests");
+    const f = Props.gui.addFolder("Tests");
     f.add(this.ui, "template", TEMPLATES)
       .name("template")
       .onChange(async (tpl) => {
-        mpvar.opt.request = tpl;
+        Props.opt.request = tpl;
         await Utils.load(tpl, { io: "xml", node: "main" });
-        await mpos.mod.add();
+        await Mod.view.add();
       });
     f.add(this.ui, "preset", Object.keys(PRESETS))
       .name("preset")
@@ -333,28 +333,28 @@ const doTest = {
   },
   reset(reload = false) {
     st = mkStats();
-    if (reload) mpvar.opt.update();
+    if (reload) Props.opt.update();
   },
   async battery(opts = {}) {
     const ms = opts.durationMs ?? this.ui.durationMs ?? 4000;
     if (this.ui.blurProof) this.setBlurProof(true);
-    if (opts.template && opts.template !== mpvar.opt.request) {
-      mpvar.opt.request = opts.template;
+    if (opts.template && opts.template !== Props.opt.request) {
+      Props.opt.request = opts.template;
       await Utils.load(opts.template, { io: "xml", node: "main" });
-      await mpos.mod.add();
+      await Mod.view.add();
     }
     if ("delay" in opts) {
-      mpvar.opt.delay = TTime.delay = opts.delay;
-      mpos.ux.reflow({ type: "delay", value: opts.delay });
+      Props.opt.delay = TTime.delay = opts.delay;
+      UX.reflow({ type: "delay", value: opts.delay });
     }
-    if ("bloom" in opts) mpvar.opt.bloom = opts.bloom;
+    if ("bloom" in opts) Props.opt.bloom = opts.bloom;
     this.reset(Boolean(opts.reload));
     if (opts.flood > 0) this.spawnFlood(opts.flood);
     if (opts.lag) document.querySelector("#lag")?.click();
     if (opts.chaos) this.startChaos(opts.seed ?? this.ui.seed);
-    console.log(`[doTest] ${opts.template || mpvar.opt.request} | ${ms}ms, {
-delay: mpvar.opt.delay,
-bloom: mpvar.opt.bloom,
+    console.log(`[doTest] ${opts.template || Props.opt.request} | ${ms}ms, {
+delay: Props.opt.delay,
+bloom: Props.opt.bloom,
 flood: opts.flood || 0,
 lag: Boolean(opts.lag),
 chaos: Boolean(opts.chaos),
@@ -412,7 +412,7 @@ seed: opts.seed ?? this.ui.seed,
     console.log("Atlas/GPU:", atlas);
     console.log("Clock/BLOOM:", clock);
     this.reports.push({
-      template: opts.template || mpvar.opt.request,
+      template: opts.template || Props.opt.request,
       preset: this.ui.preset,
       seed: opts.seed ?? this.ui.seed,
       durationMs,
@@ -432,9 +432,9 @@ seed: opts.seed ?? this.ui.seed,
     this.stopChaos();
     this.setBlurProof(false);
     if (!this.active) return;
-    ["sync", "rate", "atlas", "transforms"].forEach((k) => orig[k] && (mpos.step[k] = orig[k]));
-    ["css", "box"].forEach((k) => orig[k] && (mpos.set[k] = orig[k]));
-    if (orig.render) mpos.ux.render = orig.render;
+    ["sync", "rate", "atlas", "transforms"].forEach((k) => orig[k] && (Mod.step[k] = orig[k]));
+    ["css", "box"].forEach((k) => orig[k] && (Mod.set[k] = orig[k]));
+    if (orig.render) UX.render = orig.render;
     this.active = false;
   },
 };

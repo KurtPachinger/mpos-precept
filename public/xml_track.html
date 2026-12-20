@@ -179,8 +179,12 @@
 </style>
 
 <h2><big style="font-size: 2em">Sk8r🛹Frog</big></h2>
-<p>Help Sk8rFrog cross the Snazz-Mazze to avoid doom.<hr />
-  <code>&larr;</code><span style="display:inline-block;"><code>&uarr;</code><br /><code>&darr;</code></span><code>&rarr;</code></p>
+<p>
+  Help Sk8rFrog cross the Snazz-Mazze to avoid doom.<br />
+  <code>&larr;</code>
+  <span style="display: inline-block"><code>&uarr;</code><br /><code>&darr;</code></span>
+  <code>&rarr;</code>
+</p>
 <mp class="mp-allow march">
   <mp class="mp-allow p">
     <mp class="mp-allow p">🐡</mp>
@@ -250,12 +254,8 @@
   <script>
     //_THREE_
     {
-      const { mpos, mpvar } = MP;
-      const { opt, fov, camera, controls } = mpvar;
-      const prevCam = camera.position.clone();
-      const prevTarget = controls.target.clone();
-      const prevArc = opt.arc;
-      const prevPolar = opt.inPolar;
+      const { Props } = MP;
+      const { opt, fov, camera, controls } = Props;
 
       let frog = null;
       let fx = 0,
@@ -280,8 +280,8 @@
           e.preventDefault();
           frog.style.transform = `translate(${(fx += move.x)}px, ${(fy += move.y)}px)`;
           // Queue matrix transform update without triggering an expensive full atlas re-rasterization
-          if (frog.dataset.idx && mpvar.grade) {
-            mpvar.grade.major.queue.add(frog.dataset.idx);
+          if (frog.dataset.idx && Props.grade) {
+            Props.grade.major.queue.add(frog.dataset.idx);
           }
         },
         { signal },
@@ -289,7 +289,7 @@
 
       return {
         opts: { selector: "main", inPolar: 3, arc: 1.0, delay: 0.125, pointer: true },
-        onCompleteTree() {
+        onAfterTree() {
           const fovX = fov.width * 0.5;
           const p1Y = document.querySelector(".p1")?.getBoundingClientRect().y ?? fov.height * 0.6;
           const iconY = document.querySelector("#icon")?.getBoundingClientRect().y ?? fov.height * 0.35;
@@ -302,12 +302,7 @@
           frog?.classList.remove("pp");
         },
         unload() {
-          opt.arc = prevArc;
-          opt.inPolar = prevPolar;
-          if (mpvar.uCurve) mpvar.uCurve.value = prevArc;
-          camera.position.copy(prevCam);
-          controls.target.copy(prevTarget);
-          controls.update();
+          /* restate the previous past */
         },
       };
     }

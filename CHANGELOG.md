@@ -109,11 +109,11 @@ description: "Update summaries and backlog"
 - [x] loader make add++ happen in set.fit or set.add
 - [-] offscreen canvas for external urls (parse url innerHTML, fix css)
 - [x] mapbox TinySDF: does not draw SVG at all, or emoji on initial pass
-- [] loader cache
+- [x] loader cache
 - [] z-index sorting formula
 - [] BLOOM see \_BLOOM.md
 - [x] audit SDF implementation: use rect[data-idx] css.style, refactor ad-hoc pasta, compose clean modular
-- [] rename onCompleteTree and onCompleteLoader === onAfterTree onAfterLoad
+- [x] rename onCompleteTree and onCompleteLoader === onAfterTree onAfterLoad
 
 ## ViewModel (MPOS)
 

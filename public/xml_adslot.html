@@ -224,12 +224,12 @@
   <script>
     //_THREE_
     {
-      const { mpos, mpvar, Rect } = MP;
-      const { fov, controls, renderer, scene, grade } = mpvar;
+      const { Props, Rect, UX } = MP;
+      const { fov, controls, renderer, scene, grade } = Props;
       const { viewportCoordinate, uniform, time, mod, float, floor, fract, sin, step, mix, abs } = THREE.TSL ?? {};
 
       const prev = {
-        camera: mpvar.camera,
+        camera: Props.camera,
         enabled: controls.enabled,
         fog: scene.fog,
         shadowEnabled: renderer?.shadowMap?.enabled ?? false,
@@ -245,12 +245,12 @@
       const FOV_DEG = 36;
       const persp = new THREE.PerspectiveCamera(FOV_DEG, fov.width / Math.max(1, fov.height), 10, 5000);
       persp.layers.enableAll();
-      mpvar.camera = controls.object = persp;
+      Props.camera = controls.object = persp;
       controls.enabled = false;
       scene.fog = new THREE.FogExp2(0x001020, 0.0005);
 
       const depthDome = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(2400, 2),
+        new THREE.CylinderGeometry(1024, 4096, 4096, 8, 1, true, 3.14 * 0.25, 3.14 * 1.5),
         new THREE.MeshStandardMaterial({
           color: 0x082010,
           roughness: 0.5,
@@ -258,8 +258,13 @@
           flatShading: true,
           side: THREE.BackSide,
           fog: true,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
         }),
       );
+
+      depthDome.rotateX(-3.14 / 2);
       depthDome.renderOrder = -3;
       depthDome.matrixAutoUpdate = false;
 
@@ -559,8 +564,8 @@
       const startTime = lastTime;
       return {
         opts: { selector: "main", depth: 8, delay: 125, pointer: true },
-        onCompleteTree: bindTree,
-        onCompleteLoader: (_rect, obj) => configureLoaderObj(obj),
+        onAfterTree: bindTree,
+        onAfterLoad: (_rect, obj) => configureLoaderObj(obj),
         onBeforeRender() {
           if (!items.length && grade?.rects?.size) bindTree(grade, MP.Utils.omni("[data-idx]", { grade }));
           const now = performance.now() * 0.001;
@@ -618,7 +623,7 @@
             rapier.world.step();
           }
           const instanced = grade?.atlas?.instanced;
-          const atlasTargets = mpos.ux.raycast.events.atlas;
+          const atlasTargets = UX.raycast.events.atlas;
           const idxToInstance = new Map();
           for (let i = 0; i < atlasTargets.length; i++) if (atlasTargets[i]) idxToInstance.set(atlasTargets[i].idx, i);
           const px = pointer.x > -9000 ? pointer.x : cx,
@@ -787,7 +792,7 @@
             renderer.shadowMap.type = prev.shadowType;
           }
           controls.enabled = prev.enabled;
-          mpvar.camera = controls.object = prev.camera;
+          Props.camera = controls.object = prev.camera;
           controls.update();
         },
       };

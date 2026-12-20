@@ -3,7 +3,7 @@
  * @author KuThPa
  */
 
-import { mpos, mpvar, Utils, Assets } from "./mpos.js";
+import { Mod, Props, Utils, Assets } from "./mpos.js";
 import * as THREE from "three/webgpu";
 import { attribute, fwidth, smoothstep, float, clamp, select, materialColor, texture, mix } from "three/tsl";
 
@@ -33,7 +33,7 @@ let _OPENCV = await window.cv();
  * Match mime to Loader, hook, and fit resource
  */
 const doLoad = async function (rect, dummy) {
-  const { cache, grade } = mpvar;
+  const { cache, grade } = Props;
 
   let source = rect.el;
   const uri = source.data || source.src || source.currentSrc || source.href;
@@ -51,7 +51,7 @@ const doLoad = async function (rect, dummy) {
    * Unified Asset Tail Finalizer Hook
    */
   const finalizeAsset = (obj3d, ext) => {
-    if (grade.batch !== mpvar.batch || rect.revoke) {
+    if (grade.batch !== Props.batch || rect.revoke) {
       Utils.end(obj3d, "dispose");
       return;
     }
@@ -66,9 +66,9 @@ const doLoad = async function (rect, dummy) {
       if (ext === "USE") {
         group.removeFromParent();
         grade.group.add(obj3d);
-        mpos.set.use(obj3d, true);
+        Mod.set.use(obj3d, true);
       } else if (ext === "FIT") {
-        mpos.set.fit(dummy, group, {
+        Mod.set.fit(dummy, group, {
           add: obj3d,
           depth: !MIMES.GLTF.includes(mime) && !MIMES.JSON.includes(mime),
         });
@@ -78,8 +78,8 @@ const doLoad = async function (rect, dummy) {
       Assets.warpLens.apply(obj3d);
     }
 
-    const onLoader = mpvar.cache.get("onCompleteLoader");
-    if (onLoader && grade.batch === mpvar.batch) {
+    const onLoader = Props.cache.get("onAfterLoad");
+    if (onLoader && grade.batch === Props.batch) {
       Object.values(onLoader).forEach((fn) => fn(rect, rect.obj));
     }
   };
@@ -105,7 +105,7 @@ const doLoad = async function (rect, dummy) {
       fetch(uri)
         .then((resp) => resp.arrayBuffer())
         .then((buff) => {
-          if (grade.batch !== mpvar.batch || rect.revoke) return;
+          if (grade.batch !== Props.batch || rect.revoke) return;
           let gif = gifuct.parseGIF(buff);
           let frames = gifuct.decompressFrames(gif, true);
           let duration = 0;
@@ -182,7 +182,7 @@ const doLoad = async function (rect, dummy) {
         gc = source = document.createElement("img");
         source.src = uri;
         document.querySelector("#mp .mp-offscreen").appendChild(source);
-        dummy = mpos.set.box({ el: source });
+        dummy = Mod.set.box({ el: source });
       }
 
       const [width, height] = Utils.pyr(source.naturalWidth, source.naturalHeight, 96);
@@ -245,7 +245,7 @@ const doLoad = async function (rect, dummy) {
       } else if (MIMES.JSON.includes(mime)) {
         data.name = uri.slice(uri.lastIndexOf("/"));
         finalizeAsset(data, "FIT");
-        if (!asset.data) mpos.set.cache(asset, uri, data);
+        if (!asset.data) Mod.set.cache(asset, uri, data);
       } else if (MIMES.GLTF.includes(mime)) {
         finalizeAsset(data.scene, "FIT");
       } else if (MIMES.SVG.includes(mime)) {
@@ -311,7 +311,7 @@ const doLoad = async function (rect, dummy) {
         } else {
           finalizeAsset(null, "NONE");
         }
-        if (!asset.data) mpos.set.cache(asset, uri, data);
+        if (!asset.data) Mod.set.cache(asset, uri, data);
       }
       if (loader.hasOwnProperty("dispose")) loader.dispose();
     }
@@ -321,7 +321,7 @@ const doLoad = async function (rect, dummy) {
 /**
  * OpenCV: image > kmeans > exclusive nearest-centroid > contours > shapes
  */
-const OPENCVLoader = function (image, group, dummy, onComplete) {
+const OPENCVLoader = function (image, group, dummy, onAfter) {
   const cv = _OPENCV;
   const toDelete = [];
   const track = (mat) => (toDelete.push(mat), mat);
@@ -584,14 +584,14 @@ const OPENCVLoader = function (image, group, dummy, onComplete) {
       material.alphaHash = false;
 
       const mesh = new THREE.Mesh(mergedBoxes, material);
-      if (typeof onComplete === "function") {
-        onComplete(mesh, "FIT");
+      if (typeof onAfter === "function") {
+        onAfter(mesh, "FIT");
       } else {
-        mpos.set.fit(dummy, group, { add: mesh, depth: true });
+        Mod.set.fit(dummy, group, { add: mesh, depth: true });
       }
-    } else if (typeof onComplete === "function") {
-      // Ensure empty/transparent images still advance rect.add & fire onCompleteLoader
-      onComplete(null, "NONE");
+    } else if (typeof onAfter === "function") {
+      // Ensure empty/transparent images still advance rect.add & fire onAfterLoad
+      onAfter(null, "NONE");
     }
   }
 };
@@ -714,7 +714,7 @@ class SDFLoader extends THREE.Mesh {
    * Resolve computed style from grade.rects[data-idx] cache first, falling back to getComputedStyle
    */
   static #getStyle(el, fallbackRect = null) {
-    const rect = fallbackRect || (el?.dataset?.idx ? mpvar.grade?.rects.get(el.dataset.idx) : null);
+    const rect = fallbackRect || (el?.dataset?.idx ? Props.grade?.rects.get(el.dataset.idx) : null);
     if (rect?.css?.style && !rect.css.style.none) return rect.css.style;
     return getComputedStyle(el);
   }

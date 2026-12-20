@@ -5,15 +5,16 @@ Imposter DOM rects in THREE. Synthetic event dispatch.
 ### Usage
 
 ```js
+import * as MP from "./mp.js";
+//const { mpos, View, Utils, } = MP;
+
 // Mode Standalone: Containers and EventListeners
-mpos.init();
+MP.View();
 
 // Mode Proxy
-await mpos.init({ scene, renderer, camera, controls });
-const menu = await mpos.mod.add("#my-nav", { depth: 4, dummy: new THREE.Object3D() });
+await MP.View({ scene, renderer, camera, controls });
+const menu = await MP.Mod.view.add("#my-nav", { depth: 4, dummy: new THREE.Object3D() });
 // menu.group is now in scene, positioned and interactive! dummy could set world space
-
-
 
 // Add element (and children) to scene
 const opts = {
@@ -23,7 +24,7 @@ const opts = {
   },
   grade: null, //append
 };
-mpos.mod.add("main", opts);
+MP.Mod.view.add("main", opts);
 ```
 
 ### Markup Examples
@@ -52,11 +53,9 @@ mpos.mod.add("main", opts);
 
 <!-- Script of comment or template is parsed -->
 <!--//_THREE_
-  const { mpos, mpvar, Utils } = MP
-  
-  mpos.init()
-  mpos.add("body")
-  Utils.omni("0") // ?
+  MP.View();
+  MP.mpos.mod.add("body")
+  MP.Utils.omni("0") // ?
 -->
 ```
 
@@ -64,13 +63,13 @@ mpos.mod.add("main", opts);
 
 ```js
 // Element rect, with current meta
-const rect = Utils.omni("0"); // [data-idx|first|last|atlas|other]
+const rect = MP.Utils.omni("0"); // [data-idx|first|last|atlas|other]
 
 // Element depth, to root and from slot
-const deep = Utils.march("#host");
+const deep = MP.Utils.march("#host");
 
 // Element helper, to cast hierarchy
-const link = Utils.chain("#host", { count: 8, symbol: "last" });
+const link = MP.Utils.chain("#host", { count: 8, symbol: "last" });
 ```
 
 ### Features

@@ -3,6 +3,9 @@
  */
 import * as THREE from "three/webgpu";
 
+/**
+ * specify matrix subset
+ */
 export function toMay(object, off) {
   if (!object) return;
 
@@ -24,6 +27,9 @@ export function toMay(object, off) {
   }
 }
 
+/**
+ * specify instance subset 
+ */
 export const toRange = {
   enabled: true,
   reset: [0x7fffffff, -1, 0x7fffffff, -1, 0x7fffffff, -1],
@@ -52,6 +58,9 @@ export const toRange = {
   },
 };
 
+/**
+ * specify GPU subset 
+ */
 export function toBundle(group, on = true) {
   if (!on || typeof THREE.BundleGroup !== "function") return group;
   const bg = new THREE.BundleGroup();

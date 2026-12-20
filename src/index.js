@@ -2,10 +2,6 @@ import * as MP from "./mp.js";
 
 window.MP = MP;
 
-if (import.meta.env.DEV) {
-  import("./mpos_test.js");
-}
-
 //
 // Load template
 const uri = "xml_suite.html";
@@ -22,9 +18,9 @@ MP.Utils.load(uri, { io: "xml", node: "main" }).then((fetch) => {
   }
 
   // init with event listeners
-  MP.mpos.init(options).then((res) => {
+  MP.View(options).then((res) => {
     // Add DOM content (and run inline scripts)
-    MP.mpos.mod.add();
+    MP.Mod.view.add();
   });
 });
 

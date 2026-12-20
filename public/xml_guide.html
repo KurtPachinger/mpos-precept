@@ -127,8 +127,8 @@
   <script>
     //_THREE_
     {
-      const { mpvar } = MP;
-      const { fov, controls, camera, grade } = mpvar;
+      const { Props } = MP;
+      const { fov, controls, camera, grade } = Props;
       const prevCam = camera.position.clone();
       const prevTarget = controls.target.clone();
       const _lerpTarget = new THREE.Vector3();
@@ -189,7 +189,7 @@
 
       return {
         opts: { selector: "main", inPolar: 3, arc: 0.5, delay: 0.25, pointer: true },
-        onCompleteTree() {
+        onAfterTree() {
           reveal(0);
           timer = setInterval(() => reveal(++step), 10000);
         },
