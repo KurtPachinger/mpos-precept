@@ -223,10 +223,16 @@
 <template>
   <script>
     //_THREE_
+
+    //
+    // Chunk 1/3 (Sections 1–4: Camera, Fog/Dome, Shadows, Pointer, Tetrahedron Shader, & Rain)
+    //
     {
       const { Props, Rect, UX } = MP;
       const { fov, controls, renderer, scene, grade } = Props;
-      const { viewportCoordinate, uniform, time, mod, float, floor, fract, sin, step, mix, abs } = THREE.TSL ?? {};
+      const { viewportCoordinate, uniform, time, mod, float, sin, step, mix, abs } = THREE.TSL ?? {};
+
+      if (!signal || signal.aborted) return;
 
       const prev = {
         camera: Props.camera,
@@ -249,22 +255,20 @@
       controls.enabled = false;
       scene.fog = new THREE.FogExp2(0x001020, 0.0005);
 
-      const depthDome = new THREE.Mesh(
-        new THREE.CylinderGeometry(1024, 4096, 4096, 8, 1, true, 3.14 * 0.25, 3.14 * 1.5),
-        new THREE.MeshStandardMaterial({
-          color: 0x082010,
-          roughness: 0.5,
-          metalness: 0.5,
-          flatShading: true,
-          side: THREE.BackSide,
-          fog: true,
-          transparent: true,
-          opacity: 0.5,
-          depthWrite: false,
-        }),
-      );
-
-      depthDome.rotateX(-3.14 / 2);
+      const depthDomeGeo = new THREE.CylinderGeometry(1024, 4096, 4096, 8, 1, true, Math.PI * 0.25, Math.PI * 1.5);
+      const depthDomeMat = new THREE.MeshStandardMaterial({
+        color: 0x082010,
+        roughness: 0.5,
+        metalness: 0.5,
+        flatShading: true,
+        side: THREE.BackSide,
+        fog: true,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+      });
+      const depthDome = new THREE.Mesh(depthDomeGeo, depthDomeMat);
+      depthDome.rotateX(-Math.PI * 0.5);
       depthDome.renderOrder = -3;
       depthDome.matrixAutoUpdate = false;
 
@@ -276,7 +280,9 @@
       keyLight.shadow.bias = -0.0006;
       keyLight.shadow.normalBias = 0.35;
 
-      const bgShadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55, fog: false }));
+      const bgPlaneGeo = new THREE.PlaneGeometry(1, 1);
+      const bgPlaneMat = new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55, fog: false });
+      const bgShadowPlane = new THREE.Mesh(bgPlaneGeo, bgPlaneMat);
       bgShadowPlane.receiveShadow = true;
       bgShadowPlane.renderOrder = -1;
       bgShadowPlane.matrixAutoUpdate = false;
@@ -305,6 +311,8 @@
 
       // 3. Icy Metallic Tetrahedron (Slow ~15.5s Binary Vertical Band Mask Sweep)
       const tetraGeo = new THREE.TetrahedronGeometry(240, 0);
+      const tetraEdgesGeo = new THREE.EdgesGeometry(tetraGeo);
+      const tetraEdgesMat = new THREE.LineBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.9, fog: true });
       const tetraMat = new THREE.MeshStandardNodeMaterial({
         color: 0x34d399,
         emissive: 0x059669,
@@ -320,14 +328,11 @@
 
       const uViewH = uniform ? uniform(fov.height || 800) : null;
       if (viewportCoordinate && time && uViewH) {
-        // Slower 2.8s top-to-bottom sweep every 15.5s; binary vertical opacity mask (no white sheen)
         const sy = viewportCoordinate.y;
         const cycle = mod(time, float(15.5));
         const activeWindow = step(float(12.7), cycle);
-        const sweepT = cycle.sub(12.7).div(2.8);
-        const sweepY = sweepT.mul(uViewH);
+        const sweepY = cycle.sub(12.7).div(2.8).mul(uViewH);
 
-        // 1 wide primary band + 1 medium trailing band + 3 thin screen-space slice bands
         const wideBand = step(abs(sy.sub(sweepY)), float(48.0));
         const medBand = step(abs(sy.sub(sweepY.sub(115.0))), float(18.0));
         const sliceBandA = step(abs(sy.sub(sweepY.add(75.0))), float(5.0));
@@ -335,66 +340,57 @@
         const sliceBandC = step(abs(sy.sub(sweepY.sub(165.0))), float(6.0));
         const bandMask = wideBand.max(medBand).max(sliceBandA).max(sliceBandB).max(sliceBandC).mul(activeWindow);
 
-        // Binary cutout mask: punches clean horizontal bands out of the Tetrahedron alpha
         tetraMat.opacityNode = mix(float(0.52), float(0.04), bandMask);
       }
 
       const tetraMesh = new THREE.Mesh(tetraGeo, tetraMat);
-      tetraMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(tetraGeo), new THREE.LineBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.9, fog: true })));
+      tetraMesh.add(new THREE.LineSegments(tetraEdgesGeo, tetraEdgesMat));
       tetraMesh.renderOrder = -2;
       tetraMesh.matrixAutoUpdate = false;
 
-      // 4. Opaque Velocity-Stretched InstancedMesh Rain Quads (Subtle Fluid Drift + Brownian Grouping)
+      // 4. Opaque Velocity-Stretched InstancedMesh Rain Quads
       const RAIN_COUNT = 220;
       const rainGeo = new THREE.PlaneGeometry(1.8, 1.0);
-      const rainMat = new THREE.MeshBasicMaterial({
-        color: 0x289672,
-        side: THREE.DoubleSide,
-        fog: true,
-      });
+      const rainMat = new THREE.MeshBasicMaterial({ color: 0x289672, side: THREE.DoubleSide, fog: true });
       const rainInstanced = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
       rainInstanced.frustumCulled = false;
       rainInstanced.renderOrder = -2;
       rainInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
-      const rainData = new Float32Array(RAIN_COUNT * 4); // [x, y, z, speed]
+      const rainData = new Float32Array(RAIN_COUNT * 4);
       for (let i = 0; i < RAIN_COUNT; i++) {
         const i4 = i * 4;
         const cluster = Math.sin(i * 0.37) * 320 + (Math.random() - 0.5) * 960;
         rainData[i4] = Math.round(cluster / 20) * 20;
         rainData[i4 + 1] = 100 - Math.random() * 1400;
         rainData[i4 + 2] = -60 - Math.random() * 1100;
-
         rainData[i4 + 3] = 170 + Math.random() * 240;
       }
       foreign.add(tetraMesh, rainInstanced);
+
+      //
+      // Chunk 2/3 (Sections 5–6: Rapier3D Articulated Rope Chains, Surface Tuft Sampler, & Idempotent Tree Binding)
+      //
+
       // 5. CDN Dynamic Import: Rapier3D v0.21.0 Articulated Rope Chains
       const CHAIN_NODES = 8;
       const MAX_SPINES = 640;
       const spineGeo = new THREE.OctahedronGeometry().rotateX(Math.PI);
-      const spineInstanced = new THREE.InstancedMesh(spineGeo, new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.5, metalness: 0.25 }), MAX_SPINES);
+      const spineMat = new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.5, metalness: 0.25 });
+      const spineInstanced = new THREE.InstancedMesh(spineGeo, spineMat, MAX_SPINES);
       spineInstanced.setColorAt(0, new THREE.Color(0x34d399));
       spineInstanced.castShadow = spineInstanced.receiveShadow = true;
       spineInstanced.frustumCulled = false;
       spineInstanced.renderOrder = 3;
       spineInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       foreign.add(spineInstanced);
+
       let rapier = null;
-      const RAPIER_CDN = "https:/" + "/cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm";
-      import(/* @vite-ignore */ RAPIER_CDN)
-        .then(async (mod) => {
-          if (signal.aborted) return;
-          const RAPIER = mod.default;
-          await RAPIER.init();
-          rapier = {
-            RAPIER,
-            world: new RAPIER.World({ x: 0.0, y: -58.0, z: 0.0 }),
-            ropes: new Set(),
-          };
-        })
-        .catch((err) => console.warn("Rapier3D load failed:", err));
+      let disposed = false;
+      let simRaf = 0;
+
       function buildRapierRope(st, ax, ay, az) {
-        if (!rapier || st.rope) return;
+        if (!rapier || st.rope || disposed || signal.aborted) return;
         const { RAPIER, world, ropes } = rapier;
         const anchor = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ax, ay, az));
         const bodies = [anchor];
@@ -417,6 +413,7 @@
         st.rope = { anchor, bodies, joints };
         ropes.add(st.rope);
       }
+
       function removeRapierRope(st) {
         if (!rapier || !st.rope) return;
         for (const j of st.rope.joints) rapier.world.removeImpulseJoint(j, true);
@@ -424,7 +421,22 @@
         rapier.ropes.delete(st.rope);
         st.rope = null;
       }
+
+      const RAPIER_CDN = "https:/" + "/cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm";
+      import(/* @vite-ignore */ RAPIER_CDN)
+        .then(async (mod) => {
+          if (disposed || signal.aborted) return;
+          const RAPIER = mod.default;
+          await RAPIER.init();
+          if (disposed || signal.aborted) return;
+          const world = new RAPIER.World({ x: 0.0, y: -58.0, z: 0.0 });
+          world.timestep = 1 / 60;
+          rapier = { RAPIER, world, ropes: new Set() };
+        })
+        .catch((err) => console.warn("Rapier3D load failed:", err));
+
       const _hsl = { h: 0, s: 0, l: 0 };
+      const _dir = new THREE.Vector3();
       function sampleSurfaceTufts(rect, grade, seed) {
         const st = window.getComputedStyle(rect.el);
         const parseRgb = (s) => {
@@ -469,13 +481,13 @@
             rad = 0.03 + h * 0.04;
           const rx = THREE.MathUtils.clamp(lx + Math.cos(ang) * rad, -0.47, 0.47);
           const ry = THREE.MathUtils.clamp(ly + Math.sin(ang) * rad, -0.46, 0.46);
-          const dir = new THREE.Vector3(rx * 0.85 + Math.cos(ang) * 0.25, ry * 0.75 - 0.45, 0.72).normalize();
+          _dir.set(rx * 0.85 + Math.cos(ang) * 0.25, ry * 0.75 - 0.45, 0.72).normalize();
           tufts.push({
             rx,
             ry,
-            gx: dir.x,
-            gy: dir.y,
-            gz: dir.z,
+            gx: _dir.x,
+            gy: _dir.y,
+            gz: _dir.z,
             pos: new Float32Array(CHAIN_NODES * 3),
             color: baseCol.clone().multiplyScalar(0.92 + h * 0.14),
             segLen: 6.2 + h * 1.4,
@@ -485,6 +497,7 @@
         }
         return tufts;
       }
+
       // 6. Event-Driven Tree & Loader Binding
       const boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
       const shadowProxyMat = new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
@@ -496,13 +509,31 @@
       };
       let shadowProxy = null;
       let items = [];
+
       function configureLoaderObj(obj) {
         if (!obj) return;
         obj.visible = obj.castShadow = obj.receiveShadow = true;
         obj.layers.enableAll();
       }
-      function bindTree(grade, omni) {
-        if (!grade?.rects?.size) return;
+
+      function clearTree() {
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (it.hairs) {
+            for (let h = 0; h < it.hairs.length; h++) removeRapierRope(it.hairs[h]);
+            it.hairs = null;
+          }
+          if (it.glowLines) {
+            foreign.remove(it.glowLines);
+            it.glowMat?.dispose();
+          }
+        }
+        items = [];
+      }
+
+      function bindTree(grade, omni, sig = signal) {
+        if (disposed || sig?.aborted || !grade?.rects?.size) return;
+        clearTree();
         const inst = grade.atlas?.instanced;
         if (inst && !shadowProxy) {
           shadowProxy = new THREE.InstancedMesh(inst.geometry, shadowProxyMat, inst.instanceMatrix.count);
@@ -549,7 +580,13 @@
             };
           });
       }
-      // 7. Frame Loop & Teardown
+
+      //
+      // Chunk 3/3 (Section 7: Idempotent ~60Hz stepScene, Full Resource teardown, & Hooks)
+      //
+
+      // 7. Real-Time Substepped Frame Loop & Idempotent { signal } Teardown
+      const SUB_DT = 1 / 60;
       const _mat4 = new THREE.Matrix4(),
         _pos = new THREE.Vector3(),
         _quat = new THREE.Quaternion(),
@@ -558,21 +595,59 @@
         _euler = new THREE.Euler(),
         _tan = new THREE.Vector3(),
         _down = new THREE.Vector3(0, -1, 0);
+      const idxToInstance = new Map();
+      const activeRopes = [];
       let lastW = 0,
         lastH = 0,
         lastTime = performance.now() * 0.001;
       const startTime = lastTime;
+
+      function teardown() {
+        if (disposed) return;
+        disposed = true;
+        clearTree();
+        if (shadowProxy) {
+          foreign.remove(shadowProxy);
+          shadowProxy = null;
+        }
+        if (rapier) {
+          rapier.ropes.clear();
+          rapier.world.free();
+          rapier = null;
+        }
+        spineInstanced.count = 0;
+        for (const g of [depthDomeGeo, bgPlaneGeo, tetraGeo, tetraEdgesGeo, rainGeo, spineGeo, boxEdgesGeo]) g.dispose();
+        for (const m of [depthDomeMat, bgPlaneMat, tetraMat, tetraEdgesMat, rainMat, spineMat, shadowProxyMat]) m.dispose();
+        scene.fog = prev.fog;
+        if (renderer?.shadowMap) {
+          renderer.shadowMap.enabled = prev.shadowEnabled;
+          renderer.shadowMap.type = prev.shadowType;
+        }
+        controls.enabled = prev.enabled;
+        Props.camera = controls.object = prev.camera;
+        controls.update();
+      }
+
+      signal.addEventListener("abort", teardown, { once: true });
+
       return {
         opts: { selector: "main", depth: 8, delay: 125, pointer: true },
         onAfterTree: bindTree,
-        onAfterLoad: (_rect, obj) => configureLoaderObj(obj),
+        onAfterLoad: (_rect, obj) => {
+          if (!disposed && !signal.aborted) configureLoaderObj(obj);
+        },
         onBeforeRender() {
-          if (!items.length && grade?.rects?.size) bindTree(grade, MP.Utils.omni("[data-idx]", { grade }));
+          if (disposed || signal.aborted) return;
+          if (!items.length && grade?.rects?.size) bindTree(grade, MP.Utils.omni("[data-idx]", { grade }), signal);
+
           const now = performance.now() * 0.001;
-          const dt = Math.min(0.05, now - lastTime);
+          const rawDt = Math.min(1.0, Math.max(0.001, now - lastTime));
           lastTime = now;
           const elapsed = now - startTime;
-          retractPulse = Math.max(0, retractPulse - dt * 1.4);
+
+          const steps = Math.min(60, Math.max(1, Math.round(rawDt / SUB_DT)));
+
+          retractPulse = Math.max(0, retractPulse - rawDt * 1.4);
           const cx = fov.width * 0.5,
             cy = -fov.height * 0.5;
           if (fov.width !== lastW || fov.height !== lastH) {
@@ -595,18 +670,20 @@
             bgShadowPlane.updateMatrix();
             if (uViewH) uViewH.value = lastH;
           }
+
+          // 1. O(1) Analytical Advancement for Tetrahedron & Rain over full `rawDt`
           tetraMesh.position.set(cx - pointerNorm.x * 16, cy - pointerNorm.y * 12, -180);
           tetraMesh.rotation.set(elapsed * 0.27, elapsed * 0.42, Math.sin(elapsed * 0.2) * 0.22);
           tetraMesh.updateMatrix();
-          // Fluid straight rain streaks with gentle whole-instance lateral drift
+
           const parX = cx - pointerNorm.x * 24;
           const parY = -pointerNorm.y * 24;
           for (let p = 0; p < RAIN_COUNT; p++) {
             const i4 = p * 4;
             const spd = rainData[i4 + 3];
-            let y = rainData[i4 + 1] - spd * dt;
+            let y = rainData[i4 + 1] - spd * rawDt;
             if (y < -lastH - 120) {
-              y = 110;
+              y = 110 + ((y + lastH + 120) % (lastH + 230));
               const cluster = Math.sin(p * 0.37 + elapsed * 0.5) * 320 + (Math.random() - 0.5) * 960;
               rainData[i4] = Math.round(cluster / 20) * 20;
             }
@@ -618,19 +695,18 @@
             rainInstanced.setMatrixAt(p, _mat4);
           }
           rainInstanced.instanceMatrix.needsUpdate = true;
-          if (rapier) {
-            rapier.world.timestep = dt;
-            rapier.world.step();
-          }
+
+          // 2. Integrate Card Springs & Collect Rope Anchors
           const instanced = grade?.atlas?.instanced;
           const atlasTargets = UX.raycast.events.atlas;
-          const idxToInstance = new Map();
+          idxToInstance.clear();
           for (let i = 0; i < atlasTargets.length; i++) if (atlasTargets[i]) idxToInstance.set(atlasTargets[i].idx, i);
+
           const px = pointer.x > -9000 ? pointer.x : cx,
             py = pointer.y > -9000 ? pointer.y : cy;
-          let touched = false,
-            cursor = 0;
-          const lenScale = 1.0 - retractPulse * 0.6;
+          let touched = false;
+          activeRopes.length = 0;
+
           for (let i = 0; i < items.length; i++) {
             const it = items[i];
             const rect = grade?.rects.get(it.idx) || it.rect;
@@ -641,36 +717,41 @@
               it.hairs = sampleSurfaceTufts(rect, grade, it.seed);
               it.painted = isPainted;
             }
-            it.blend += (1 - it.blend) * Math.min(1, dt * 3);
+            it.blend += (1 - it.blend) * Math.min(1, rawDt * 3);
             const b = rect.el.getBoundingClientRect();
             const w = Math.max(1, b.width),
               h = Math.max(1, b.height);
             const bx = b.left + w * 0.5,
               by = -(b.top + h * 0.5);
-            const dx = bx + it.off.x - px,
-              dy = by + it.off.y - py;
-            const dist = Math.hypot(dx, dy),
-              rad = Math.max(w, h) * 0.9 + 105;
-            const hover = Math.max(0, 1 - dist / rad);
+            const rad = Math.max(w, h) * 0.9 + 105;
             const poiseZ = Math.sin(elapsed * (it.type === "header" ? 1.1 : 0.9) + it.seed * 6.28) * (it.type === "header" ? 6 : 4);
-            it.vel.x += -it.off.x * it.stiff * dt;
-            it.vel.y += -it.off.y * it.stiff * dt;
-            it.vel.z += ((it.restZ + poiseZ) * it.blend - it.off.z) * it.stiff * dt;
-            if (hover > 0 && dist > 1) {
-              const rep = hover * 350 * dt;
-              it.vel.x += (dx / dist) * rep * 0.55;
-              it.vel.y += (dy / dist) * rep * 0.55;
-              it.vel.z += hover * 270 * dt;
-              it.pVel += (dy / rad) * hover * 11 * dt;
-              it.rVel += -(dx / rad) * hover * 3.2 * dt;
-            }
-            it.vel.multiplyScalar(it.damp);
-            it.off.addScaledVector(it.vel, dt);
             const restFold = it.fold * it.blend * (0.6 + 0.4 * Math.sin(elapsed * 0.8 + it.seed * 6.28));
-            it.pVel = (it.pVel + (restFold - it.pitch) * it.stiff * dt) * it.damp;
-            it.pitch = THREE.MathUtils.clamp(it.pitch + it.pVel * dt, -0.4, 0.4);
-            it.rVel = (it.rVel - it.roll * 16 * dt) * 0.85;
-            it.roll = THREE.MathUtils.clamp(it.roll + it.rVel * dt, -0.18, 0.18);
+
+            let hover = 0;
+            for (let s = 0; s < steps; s++) {
+              const dx = bx + it.off.x - px,
+                dy = by + it.off.y - py;
+              const dist = Math.hypot(dx, dy);
+              hover = Math.max(0, 1 - dist / rad);
+              it.vel.x += -it.off.x * it.stiff * SUB_DT;
+              it.vel.y += -it.off.y * it.stiff * SUB_DT;
+              it.vel.z += ((it.restZ + poiseZ) * it.blend - it.off.z) * it.stiff * SUB_DT;
+              if (hover > 0 && dist > 1) {
+                const rep = hover * 350 * SUB_DT;
+                it.vel.x += (dx / dist) * rep * 0.55;
+                it.vel.y += (dy / dist) * rep * 0.55;
+                it.vel.z += hover * 270 * SUB_DT;
+                it.pVel += (dy / rad) * hover * 11 * SUB_DT;
+                it.rVel += -(dx / rad) * hover * 3.2 * SUB_DT;
+              }
+              it.vel.multiplyScalar(it.damp);
+              it.off.addScaledVector(it.vel, SUB_DT);
+              it.pVel = (it.pVel + (restFold - it.pitch) * it.stiff * SUB_DT) * it.damp;
+              it.pitch = THREE.MathUtils.clamp(it.pitch + it.pVel * SUB_DT, -0.4, 0.4);
+              it.rVel = (it.rVel - it.roll * 16 * SUB_DT) * 0.85;
+              it.roll = THREE.MathUtils.clamp(it.roll + it.rVel * SUB_DT, -0.18, 0.18);
+            }
+
             const thick = Math.max(fov.z, 14 * it.blend);
             const safeZ = Math.max(it.off.z, 26 * it.blend + h * 0.5 * Math.abs(Math.sin(it.pitch)) + thick * 0.5);
             const cxCard = bx + it.off.x,
@@ -680,6 +761,7 @@
             it.glowLines.scale.set(w + 2, h + 2, thick + 1);
             it.glowMat.opacity = (it.isLoader ? 0.42 : 0.22) + hover * 0.32;
             it.glowLines.updateMatrix();
+
             const instIdx = idxToInstance.get(it.idx);
             if (it.isLoader && rect.obj) {
               rect.obj.position.set(cxCard, cyCard, Math.max(48, safeZ + 14));
@@ -691,11 +773,11 @@
               _mat4.compose(_pos, _quat.setFromEuler(_euler), _scale.set(w, h, thick));
               instanced.setMatrixAt(instIdx, _mat4);
               touched = true;
+
               if (rapier && it.hairs && it.blend > 0.35) {
                 const [cX, sX, cZ, sZ] = [Math.cos(it.pitch), Math.sin(it.pitch), Math.cos(it.roll), Math.sin(it.roll)];
                 for (const st of it.hairs) {
-                  const seg = st.segLen * lenScale,
-                    lx = st.rx * w,
+                  const lx = st.rx * w,
                     ly = st.ry * h,
                     lz = 0.5 * thick;
                   const y1 = ly * cX - lz * sX,
@@ -705,9 +787,12 @@
                     az = safeZ + z1;
                   if (!st.rope) buildRapierRope(st, ax, ay, az);
                   const prevAnchor = st.rope.anchor.translation();
-                  const jumpDx = ax - prevAnchor.x;
-                  const jumpDy = ay - prevAnchor.y;
-                  const jumpDz = az - prevAnchor.z;
+                  const jumpDx = ax - prevAnchor.x,
+                    jumpDy = ay - prevAnchor.y,
+                    jumpDz = az - prevAnchor.z;
+                  let sx = prevAnchor.x,
+                    sy = prevAnchor.y,
+                    sz = prevAnchor.z;
                   if (Math.hypot(jumpDx, jumpDy) > 14) {
                     for (let k = 0; k < CHAIN_NODES; k++) {
                       const b = st.rope.bodies[k];
@@ -715,57 +800,83 @@
                       const nx = bt.x + jumpDx,
                         ny = bt.y + jumpDy,
                         nz = bt.z + jumpDz;
-                      if (k === 0) {
-                        b.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
-                      } else {
+                      if (k === 0) b.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+                      else {
                         b.setTranslation({ x: nx, y: ny, z: nz }, true);
                         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
                       }
                     }
-                  } else {
-                    st.rope.anchor.setNextKinematicTranslation({ x: ax, y: ay, z: az });
+                    sx = ax;
+                    sy = ay;
+                    sz = az;
                   }
-                  const bxWind = (2.8 + Math.sin(elapsed * 1.15 + ax * 0.0045) * 2.2) * dt;
-                  const byWind = Math.cos(elapsed * 0.95 + ax * 0.003) * 1.1 * dt;
-                  for (let k = 0; k < CHAIN_NODES; k++) {
-                    const body = st.rope.bodies[k];
-                    const t = body.translation();
-                    if (k > 0) {
-                      const flex = k / (CHAIN_NODES - 1);
-                      let fx = bxWind * flex + st.gx * 1.4 * dt;
-                      let fy = byWind * flex + st.gy * 1.4 * dt;
-                      let fz = st.gz * 2.2 * dt;
-                      if (pointer.x > -9000) {
-                        const pd = Math.hypot(t.x - pointer.x, t.y - pointer.y);
-                        if (pd < 160 && pd > 1) {
-                          const rep = (1 - pd / 160) * 14.0 * dt;
-                          fx += ((t.x - pointer.x) / pd) * rep;
-                          fy += ((t.y - pointer.y) / pd) * rep;
-                          fz += rep * 0.45;
-                        }
-                      }
-                      body.applyImpulse({ x: fx, y: fy, z: fz }, true);
-                    }
-                    const k3 = k * 3;
-                    st.pos[k3] = t.x;
-                    st.pos[k3 + 1] = t.y;
-                    st.pos[k3 + 2] = t.z;
-                  }
-                  for (let k = 0; k < CHAIN_NODES && cursor < MAX_SPINES; k++) {
-                    const k3 = k * 3,
-                      n3 = Math.min(CHAIN_NODES - 1, k + 1) * 3,
-                      p3 = Math.max(0, k - 1) * 3;
-                    _tan.set(st.pos[n3] - st.pos[p3], st.pos[n3 + 1] - st.pos[p3 + 1], st.pos[n3 + 2] - st.pos[p3 + 2]);
-                    if (_tan.lengthSq() < 1e-4) _tan.set(st.gx, st.gy, st.gz);
-                    else _tan.normalize();
-                    const r = st.size * (1 - (k / (CHAIN_NODES - 1)) * 0.72);
-                    _pos.set(st.pos[k3], st.pos[k3 + 1], st.pos[k3 + 2]);
-                    _mat4.compose(_pos, _quat.setFromUnitVectors(_down, _tan), _scale.set(r, seg * 1.65, r));
-                    spineInstanced.setMatrixAt(cursor, _mat4);
-                    spineInstanced.setColorAt(cursor++, st.color);
-                  }
+                  const bxWind = 2.8 + Math.sin(elapsed * 1.15 + ax * 0.0045) * 2.2;
+                  const byWind = Math.cos(elapsed * 0.95 + ax * 0.003) * 1.1;
+                  activeRopes.push({ st, sx, sy, sz, ax, ay, az, bxWind, byWind });
                 }
               }
+            }
+          }
+          // 3. Deterministic steps x SUB_DT Rapier3D World Integration
+          if (rapier && activeRopes.length) {
+            rapier.world.timestep = SUB_DT;
+            const hasPointer = pointer.x > -9000;
+            for (let s = 0; s < steps; s++) {
+              const alpha = (s + 1) / steps;
+              for (let r = 0; r < activeRopes.length; r++) {
+                const { st, sx, sy, sz, ax, ay, az, bxWind, byWind } = activeRopes[r];
+                st.rope.anchor.setNextKinematicTranslation({
+                  x: sx + (ax - sx) * alpha,
+                  y: sy + (ay - sy) * alpha,
+                  z: sz + (az - sz) * alpha,
+                });
+                for (let k = 1; k < CHAIN_NODES; k++) {
+                  const body = st.rope.bodies[k];
+                  const t = body.translation();
+                  const flex = k / (CHAIN_NODES - 1);
+                  let fx = (bxWind * flex + st.gx * 1.4) * SUB_DT;
+                  let fy = (byWind * flex + st.gy * 1.4) * SUB_DT;
+                  let fz = st.gz * 2.2 * SUB_DT;
+                  if (hasPointer) {
+                    const pd = Math.hypot(t.x - pointer.x, t.y - pointer.y);
+                    if (pd < 160 && pd > 1) {
+                      const rep = (1 - pd / 160) * 14.0 * SUB_DT;
+                      fx += ((t.x - pointer.x) / pd) * rep;
+                      fy += ((t.y - pointer.y) / pd) * rep;
+                      fz += rep * 0.45;
+                    }
+                  }
+                  body.applyImpulse({ x: fx, y: fy, z: fz }, true);
+                }
+              }
+              rapier.world.step();
+            }
+          }
+          // 4. Write Final Rapier Node Poses to spineInstanced
+          let cursor = 0;
+          const lenScale = 1.0 - retractPulse * 0.6;
+          for (let r = 0; r < activeRopes.length; r++) {
+            const { st } = activeRopes[r];
+            const seg = st.segLen * lenScale;
+            for (let k = 0; k < CHAIN_NODES; k++) {
+              const t = st.rope.bodies[k].translation();
+              const k3 = k * 3;
+              st.pos[k3] = t.x;
+              st.pos[k3 + 1] = t.y;
+              st.pos[k3 + 2] = t.z;
+            }
+            for (let k = 0; k < CHAIN_NODES && cursor < MAX_SPINES; k++) {
+              const k3 = k * 3,
+                n3 = Math.min(CHAIN_NODES - 1, k + 1) * 3,
+                p3 = Math.max(0, k - 1) * 3;
+              _tan.set(st.pos[n3] - st.pos[p3], st.pos[n3 + 1] - st.pos[p3 + 1], st.pos[n3 + 2] - st.pos[p3 + 2]);
+              if (_tan.lengthSq() < 1e-4) _tan.set(st.gx, st.gy, st.gz);
+              else _tan.normalize();
+              const rNode = st.size * (1 - (k / (CHAIN_NODES - 1)) * 0.72);
+              _pos.set(st.pos[k3], st.pos[k3 + 1], st.pos[k3 + 2]);
+              _mat4.compose(_pos, _quat.setFromUnitVectors(_down, _tan), _scale.set(rNode, seg * 1.65, rNode));
+              spineInstanced.setMatrixAt(cursor, _mat4);
+              spineInstanced.setColorAt(cursor++, st.color);
             }
           }
           spineInstanced.count = cursor;
@@ -773,7 +884,7 @@
           if (spineInstanced.instanceColor && cursor > 0) spineInstanced.instanceColor.needsUpdate = true;
           if (touched && instanced) {
             instanced.instanceMatrix.needsUpdate = true;
-            if (shadowProxy) {
+            if (shadowProxy && shadowProxy.instanceMatrix.count >= instanced.count) {
               shadowProxy.count = instanced.count;
               shadowProxy.instanceMatrix.copy(instanced.instanceMatrix);
               shadowProxy.instanceMatrix.needsUpdate = true;
@@ -781,20 +892,7 @@
           }
           foreign.updateMatrixWorld(true);
         },
-        unload() {
-          if (rapier) {
-            rapier.world.free();
-            rapier = null;
-          }
-          scene.fog = prev.fog;
-          if (renderer?.shadowMap) {
-            renderer.shadowMap.enabled = prev.shadowEnabled;
-            renderer.shadowMap.type = prev.shadowType;
-          }
-          controls.enabled = prev.enabled;
-          Props.camera = controls.object = prev.camera;
-          controls.update();
-        },
+        unload: teardown,
       };
     }
   </script>

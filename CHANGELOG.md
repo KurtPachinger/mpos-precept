@@ -136,15 +136,24 @@ description: "Update summaries and backlog"
 
 - **Recent**: decouple atlas toSvg from render loop; rAF time(s); asset queue load/update; key (always set, end/revoke);
 - **To-Do**:
-  - Tail call to fuse[data-idx] to enqueue Rect (rate/state) for tween due (like flush):
+  - [x] Tail call to fuse[data-idx] to enqueue Rect (rate/state) for tween due (like flush):
     - set at css/diffs/ux.u (!isPhaseNow && entry.wasPhase)
     - use at rate/bprop/MAX_IN_FLIGHT
     - example: TTime.due(data-idx, css.style[transition-duration+delay]) ==> !time.st.fuse[data-idx] && enqueue
+    - [ ] use in reflow to coalesce rAF? event/raycaster...?
+    - [ ] example in suite i/o
   - Audit threshold defaults (magic numbers):
-    - Mod.step.atlas:
+    - [-] Mod.step.atlas:
       - 2-factor queue/candidates.sort(): inPolar/inFovea, UX, -area, round-robin % TLBR, step.quality
       - MAX_IN_FLIGHT: step.quality/dpr, queue.length/(inFovea ? 1 : elsMax) > 0.5, (fov.basis,atlas[size,cells])
-    - TTime.st: [subsub,pingpong] best unit(s)
-  - Audit EVERYTHING: Mod.view, mmFull, step.sync>step.rate>step.atlas/step.transforms
-  - BLOOM: v1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program?
-    - Augment/extend mixins (unset the PAINT/RECT/? trifecta) for ST*PureScroll ST_Box90 ST_RefCyclic ST_RefFovea ST_CorruptX ST_MatureTTL ST_Cadence ST* ... but we maintained that having ux.u VALUES not 1-state BINARIES was more critical.
+    - [-] TTime.st: [subsub,pingpong] best unit(s)
+    - [ ] test with larger atlas.size (>10% canvas)
+  - [ ]Audit EVERYTHING: Mod.view, mmFull, step.sync>step.rate>step.atlas/step.transforms
+  - [ ] BLOOM: v1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program?
+    - [ ] Augment/extend mixins (unset the PAINT/RECT/? trifecta) for ST*PureScroll ST_Box90 ST_RefCyclic ST_RefFovea ST_CorruptX ST_MatureTTL ST_Cadence ST* ... but we maintained that having ux.u VALUES not 1-state BINARIES was more critical.
+  - Misc Bug
+    - [ ] black flash on pageload/resize
+    - [ ] disconnect
+    - [x] AmmoJS world-step from ~60hz frame idempotent {signal}
+    - [x] curve skew
+    - [x] hide object meta lightmap.json

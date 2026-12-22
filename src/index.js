@@ -8,7 +8,7 @@ const uri = "xml_suite.html";
 MP.Utils.load(uri, { io: "xml", node: "main" }).then((fetch) => {
   // Options may set Proxy (scene,camera,renderer) and config
   const options = {};
-  if (uri === "xml_adslot.html") {
+  if (uri === "xml_physic.html") {
     // Proxy {scene, camera, renderer}
     // or (new) init options configurations
     options.config = {

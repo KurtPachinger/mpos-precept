@@ -1,0 +1,215 @@
+<section id="trifecta-grid" class="mp-allow" style="display: flex; flex-wrap: wrap; gap: 8px; font: 10px/1.2 monospace; color: #cbd5e1">
+  <div style="width: 100%; display: flex; justify-content: space-between; padding: 4px 8px; background: #0b1220; border: 1px solid #334155">
+    <strong style="color: #34d399">TRIFECTA TEST MATRIX: [ 1 CONTROL || 5 PATTERNS ]</strong>
+    <span id="tg-hud" style="color: #fbbf24">BOOTING</span>
+  </div>
+
+  <article id="pat-control" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #475569"></article>
+  <article id="pat-stair" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #34d399"></article>
+  <article id="pat-scale" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #38bdf8"></article>
+  <article id="pat-square" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f59e0b"></article>
+  <article id="pat-invert" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #a855f7"></article>
+  <article id="pat-storm" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f43f5e"></article>
+
+  <template>
+    <script>
+      //_THREE_
+      const { Props, Mod, TTime } = MP;
+      if (!signal || signal.aborted) return;
+
+      let timer = 0;
+      let running = false;
+      const stop = () => {
+        running = false;
+        clearTimeout(timer);
+        timer = 0;
+      };
+      signal.addEventListener("abort", stop, { once: true });
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Reusable <s<p<cc>>> Pattern Factory
+      function createRig(host, { label, accent, seed = 1337, cols = 4, rows = 2, depth = 5, palette }) {
+        host.innerHTML = `<span class="mp-poster" style="position:absolute;left:5px;top:4px;color:${accent};z-index:9;background:rgba(6,9,15,0.75);padding:1px 4px;">${label}</span>`;
+        const rand = mulberry32(seed);
+        const s = document.createElement("section");
+        s.className = "rig-s mp-allow";
+        s.style.cssText = "position:absolute;left:8px;top:22px;width:224px;height:160px;";
+
+        const chains = [];
+        const cellW = Math.floor(220 / cols);
+        const cellH = Math.floor(156 / rows);
+
+        for (let idx = 0; idx < cols * rows; idx++) {
+          const cx = (idx % cols) * cellW + 4;
+          const cy = Math.floor(idx / cols) * cellH + 4;
+          const baseAngle = -16 + idx * 4.5;
+          const col = palette[idx % palette.length];
+
+          const p = document.createElement("p");
+          p.className = "rig-p mp-allow";
+          p.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cellW - 10}px;height:${cellH - 12}px;margin:0;border:1px solid ${col};transform-origin:center center;transform:rotate(${baseAngle.toFixed(1)}deg);`;
+
+          let parent = p;
+          const nodes = [p];
+          for (let d = 1; d < depth; d++) {
+            const isLeaf = d === depth - 1;
+            const cc = document.createElement("div");
+            cc.className = `rig-cc ${isLeaf ? "mp-poster" : "mp-allow"}`;
+            const w = Math.max(12, cellW - 12 - d * 5);
+            const h = Math.max(10, cellH - 14 - d * 4);
+            cc.style.cssText = `position:absolute;left:3px;top:3px;width:${w}px;height:${h}px;background:${isLeaf ? col : "rgba(15,23,42,0.45)"};border:1px solid ${col};transform-origin:center center;`;
+
+            if (isLeaf) {
+              const tag = document.createElement("span");
+              tag.className = "rig-tag";
+              tag.textContent = `${idx}`;
+              tag.style.cssText = "display:block;font-size:8px;color:#fff;text-align:center;";
+              cc.appendChild(tag);
+            }
+
+            parent.appendChild(cc);
+            nodes.push(cc);
+            parent = cc;
+          }
+
+          s.appendChild(p);
+          chains.push({ idx, cx, cy, baseAngle, col, phase0: rand() * 6.28, nodes, tag: p.querySelector(".rig-tag") });
+        }
+
+        host.appendChild(s);
+        return chains;
+      }
+
+      return {
+        onAfterTree(grade, _omni, sig = signal) {
+          const grid = grade.el.querySelector("#trifecta-grid");
+          if (!grid || sig?.aborted) return;
+
+          const hud = grid.querySelector("#tg-hud");
+          const hCtrl = grid.querySelector("#pat-control");
+          const hStair = grid.querySelector("#pat-stair");
+          const hScale = grid.querySelector("#pat-scale");
+          const hSquare = grid.querySelector("#pat-square");
+          const hInvert = grid.querySelector("#pat-invert");
+          const hStorm = grid.querySelector("#pat-storm");
+
+          // 1 Control + 5 Reusable Pattern Modules (8 chains * 5 levels = 40 rects each => 240 total)
+          createRig(hCtrl, { label: "P0: CONTROL (REST)", accent: "#94a3b8", seed: 101, palette: ["#334155", "#475569"] });
+          const rStair = createRig(hStair, { label: "P1: STAIRCASE {P,R}", accent: "#34d399", seed: 202, palette: ["#0f766e", "#059669", "#10b981"] });
+          const rScale = createRig(hScale, { label: "P2: SCALE PULSE + 2x*.5", accent: "#38bdf8", seed: 303, palette: ["#0369a1", "#0284c7", "#0ea5e9"] });
+          const rSquare = createRig(hSquare, { label: "P3: SQUARE WAVE {VIS,BG}", accent: "#f59e0b", seed: 404, palette: ["#b45309", "#d97706", "#f59e0b"] });
+          const rInvert = createRig(hInvert, { label: "P4: INVERT & DUE UNSET", accent: "#a855f7", seed: 505, palette: ["#6b21a8", "#7e22ce", "#9333ea"] });
+          const rStorm = createRig(hStorm, { label: "P5: FULL STORM MIX", accent: "#f43f5e", seed: 606, palette: ["#9f1239", "#be123c", "#e11d48"] });
+
+          for (const h of [hCtrl, hStair, hScale, hSquare, hInvert, hStorm]) {
+            Mod.view.add(h, { grade });
+          }
+
+          const waves = [
+            { name: "futurismA_warmup", spanMs: 3000, stepMs: 140, rate: 0.6 },
+            { name: "futurismB_surge", spanMs: 3000, stepMs: 75, rate: 1.4 },
+            { name: "futurismC_plateau", spanMs: 3000, stepMs: 180, rate: 0.4 },
+            { name: "futurismD_overdrive", spanMs: 3000, stepMs: 65, rate: 1.8 },
+          ];
+
+          running = true;
+          let t = 0;
+          let wIdx = 0;
+          let wEnd = 0;
+
+          function nextWave(now) {
+            const w = waves[wIdx % waves.length];
+            grid.className = `mp-allow ${w.name}`;
+            hud.textContent = `${w.name} (${w.stepMs}ms)`;
+            window.doTest?.markWave?.(w.name);
+            wEnd = now + w.spanMs;
+            wIdx++;
+            return w;
+          }
+
+          let curW = nextWave(performance.now());
+
+          function step() {
+            if (!running || sig?.aborted || grade.batch !== Props.batch) return;
+            const now = performance.now();
+            if (now >= wEnd) curW = nextWave(now);
+
+            const tick = t++;
+            const sq = Math.floor(tick / 4) % 2 === 0;
+
+            // P1: Descending Staircase {position, rotate}
+            for (let i = 0; i < rStair.length; i++) {
+              const ch = rStair[i];
+              const ph = tick * 0.22 * curW.rate + ch.phase0;
+              ch.nodes[0].style.left = `${ch.cx + Math.round(Math.sin(ph) * 10)}px`;
+              ch.nodes[0].style.top = `${ch.cy + Math.round(Math.cos(ph * 0.8) * 6)}px`;
+              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 28).toFixed(1)}deg)`;
+            }
+
+            // P2: Visible Scale Pulse (0.5x <-> 1.65x) + Cancelling 200% * 50% Pair on Inner Nodes
+            for (let i = 0; i < rScale.length; i++) {
+              const ch = rScale[i];
+              const ph = tick * 0.28 * curW.rate + i * 0.65;
+              const sOuter = +(1.05 + Math.sin(ph) * 0.55).toFixed(3); // 0.50 .. 1.60 clearly visible!
+              ch.nodes[0].style.transform = `rotate(${ch.baseAngle.toFixed(1)}deg) scale(${sOuter})`;
+              ch.nodes[1].style.transform = "scale(2)";
+              ch.nodes[2].style.transform = "scale(0.5)";
+            }
+
+            // P3: Square Wave {visibility, backgroundColor} + Un-indexed Descendant BROWN Infection
+            for (let i = 0; i < rSquare.length; i++) {
+              const ch = rSquare[i];
+              const on = (i + (sq ? 0 : 1)) % 2 === 0;
+              const leaf = ch.nodes[4];
+              leaf.style.backgroundColor = on ? "#34d399" : ch.col;
+              leaf.style.visibility = !sq && i % 4 === 0 ? "hidden" : "visible";
+              if (ch.tag) ch.tag.style.backgroundColor = on ? "#05080f" : "transparent";
+            }
+
+            // P4: Mirror Invert & TTime.due Timed Unset
+            for (let i = 0; i < rInvert.length; i++) {
+              const ch = rInvert[i];
+              const sign = (i + (sq ? 0 : 1)) % 2 === 0 ? 1 : -1;
+              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle * sign * 1.6).toFixed(1)}deg)`;
+              if (tick % 8 === i) {
+                const leaf = ch.nodes[4];
+                leaf.classList.add("mp-diff");
+                const r = grade.rects.get(leaf.dataset.idx);
+                if (r) {
+                  TTime.due(r.idx, 240, {
+                    flush: true,
+                    fn: () => leaf.classList.remove("mp-diff"),
+                  });
+                }
+              }
+            }
+
+            // P5: Full Combined Storm (Position + Rotation + Scale + Square Color)
+            for (let i = 0; i < rStorm.length; i++) {
+              const ch = rStorm[i];
+              const ph = tick * 0.32 * curW.rate + ch.phase0;
+              const sc = +(1.0 + Math.cos(ph) * 0.45).toFixed(3);
+              ch.nodes[0].style.left = `${ch.cx + Math.round(Math.sin(ph) * 9)}px`;
+              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 40).toFixed(1)}deg) scale(${sc})`;
+              ch.nodes[4].style.backgroundColor = sq && i % 2 === 0 ? "#fbbf24" : ch.col;
+            }
+
+            timer = setTimeout(step, curW.stepMs);
+          }
+
+          step();
+        },
+        unload: stop,
+      };
+    </script>
+  </template>
+</section>

@@ -10,7 +10,7 @@ import * as THREE from "three/webgpu";
 import { Mod, UX, Props, Rect, Assets, TTime, Bloom, Utils } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
-const TEMPLATES = ["xml_suite.html", "xml_track.html", "xml_guide.html", "xml_adslot.html"];
+const TEMPLATES = ["xml_suite.html", "xml_game.html", "xml_slide.html", "xml_physic.html", "xml_emit.html"];
 
 function mulberry32(seed = 1337) {
   let a = seed >>> 0;
@@ -285,6 +285,7 @@ const PRESETS = {
   "Test E: Dynamic Flood (500)": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 500, durationMs: 5000 },
   "Test F: 120Hz Stress": { delay: 8.3333, bloom: true, reload: false, lag: false, flood: 0, durationMs: 4000 },
   "Test G: Loader Stress": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 0, loaders: 24, durationMs: 5000 },
+  "Test H: Factory Robot Chaos": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 0, chaosRobot: true, durationMs: 12000 },
 };
 
 const doTest = {
@@ -324,6 +325,30 @@ const doTest = {
   bumpTexUpload() {
     st.atl.up++;
   },
+    waveSnap: null,
+  markWave(label) {
+    const [bNone, bGreen, bRed, bBrown] = st.bloom;
+    const cur = {
+      t: performance.now(),
+      svg: st.atl.svgDispatches,
+      sync: st.calls.sync,
+      none: bNone,
+      green: bGreen,
+      red: bRed,
+      brown: bBrown,
+    };
+    const prev = this.waveSnap;
+    this.waveSnap = cur;
+    if (prev) {
+      const dt = Math.max(1, cur.t - prev.t);
+      const detail = `${label} (${dt.toFixed(0)}ms) dSvg=${cur.svg - prev.svg} dBloom=[N:${cur.none - prev.none} G:${cur.green - prev.green} R:${cur.red - prev.red} B:${cur.brown - prev.brown}]`;
+      pushTrace("wave", detail);
+      console.log("[WAVE]", detail);
+    } else {
+      pushTrace("waveStart", label);
+    }
+  },
+
   setBlurProof(on) {
     if (on && !origFocus) {
       origFocus = document.hasFocus.bind(document);
@@ -358,7 +383,7 @@ const doTest = {
     //
 
     // 1. Bloom.gate skipXform symmetry (F_WAVE && !F_XFORM => skipXform)
-    const sampleRect = [...grade.rects.values()].find((r) => r.major === "atlas" && r.inFovea());
+    const sampleRect = [...grade.rects.values()].find((r) => r.major === "atlas" && (r.state & Rect.ST_FOVEA) !== 0);
     if (sampleRect) {
       const snap = { frame: sampleRect.frame, bloom: { ...sampleRect.bloom } };
       sampleRect.frame = 10;
@@ -379,16 +404,14 @@ const doTest = {
     const animRect = [...grade.rects.values()].find((r) => r.major === "atlas" && r.el);
     if (animRect) {
       const prevAnim = animRect.el.style.animation;
-      const prevPP = TTime.st.pingpong;
       animRect.el.style.animation = "spin 1s linear infinite";
       animRect.css.style = window.getComputedStyle(animRect.el);
-      TTime.st.pingpong = false;
       Mod.set.css(animRect, ++grade.frame, false);
-      check(animRect.ux.u.has("tween"), "Mod.set.css preserves ux.u 'tween' when pingpong=false");
+      check((animRect.css.flags & Rect.CSS_ANIM) !== 0, "Mod.set.css sets Rect.CSS_ANIM on running animation");
       animRect.el.style.animation = prevAnim;
       animRect.css.style = { none: true };
-      animRect.ux.u.delete("tween");
-      TTime.st.pingpong = prevPP;
+      animRect.css.flags &= ~Rect.CSS_ANIM;
+      animRect.css.diff = 0;
     }
 
     // 3. ST_DIRTY rect transitions to ST_REQUEUE without polluting major.queue
@@ -396,18 +419,17 @@ const doTest = {
       const prevState = animRect.state;
       const majorBefore = grade.major.queue.size;
       animRect.state |= Rect.ST_DIRTY | Rect.ST_PAINTED;
-      animRect.ux.u.add("tween");
+      animRect.css.diff |= Rect.DF_TWEEN;
       Mod.step.atlas(grade, { frame: ++grade.frame, queue: new Set([animRect.idx]), sync: 1 });
       check((animRect.state & Rect.ST_REQUEUE) !== 0, "ST_DIRTY rect transitions to ST_REQUEUE");
       check(grade.major.queue.size === majorBefore, "ST_REQUEUE does not pollute major.queue (avoids mmFull)");
       animRect.state = prevState;
-      animRect.ux.u.delete("tween");
+      animRect.css.diff = 0;
       grade.atlas.drain?.queue?.delete(animRect.idx);
     }
 
     // 4. grade.capture stores Set collections for multi-ancestor :hover/:active/:focus
     check(grade.capture.hover instanceof Set || grade.capture.hover === undefined, "grade.capture tracks multi-ancestor Set for :hover phase");
-
     pushTrace("audit", `${results.filter((r) => r.pass).length}/${results.length} passed`);
     return results;
   },
@@ -558,6 +580,7 @@ const doTest = {
   },
   reset(reload = false) {
     st = mkStats();
+    this.waveSnap = null;
     hookToSvg();
     pushTrace("reset", `reload=${reload}`);
     if (reload) Props.opt.update();
@@ -580,6 +603,7 @@ const doTest = {
     if (opts.flood > 0) this.spawnFlood(opts.flood);
     if (opts.loaders > 0) this.spawnLoaders(opts.loaders);
     if (opts.lag) document.querySelector("#lag")?.click();
+    if (opts.chaosRobot) document.querySelector("#chaos")?.click();
     if (opts.chaos) this.startChaos(opts.seed ?? this.ui.seed);
     st.t0 = performance.now();
     console.log(`[doTest] ${opts.template || Props.opt.request} | ${ms}ms, { delay: ${Props.opt.delay}, bloom: ${Props.opt.bloom}, flood: ${opts.flood || 0}, lag: ${Boolean(opts.lag)}, chaos: ${Boolean(opts.chaos)}, seed: ${opts.seed ?? this.ui.seed} }`);
