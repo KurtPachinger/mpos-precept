@@ -138,7 +138,7 @@ function sample(elap, k) {
     if (t.st.gate) st.clk.gate++;
     if (t.st.pingpong) st.clk.pp++;
     if (t.st.subsub) st.clk.sub++;
-    if (t.st.flush.fuse === 0) st.clk.fuse++;
+    if (t.st.fuse.flush === 0) st.clk.fuse++;
     st.clk.qMin = Math.min(st.clk.qMin, t.quality);
     st.clk.qSum += t.quality;
     st.clk.qN++;

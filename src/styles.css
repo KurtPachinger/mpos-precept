@@ -86,7 +86,7 @@ main {
 
   .resize {
     resize: horizontal;
-    
+
     /*overflow: hidden;*/
     overflow-x: auto;
     /**/

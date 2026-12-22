@@ -86,13 +86,13 @@ const Precept = Object.seal({
         const el = rect.el;
         if (!el || rect.minor === "native") return "";
         if (/^(INPUT|TEXTAREA|SELECT|OPTION|IMG|CANVAS|VIDEO)$/.test(el.tagName)) return "";
-        if (rect.ux.u.has("phase") || rect.diffs.simhash) return "";
+        if (rect.css.diff & Rect.DF_PHASE || rect.diffs.simhash) return "";
 
         const st = !rect.css?.style?.none ? rect.css.style : window.getComputedStyle(el);
         const w = Math.round(rect.bound.box?.width || rect.bound.width);
         const h = Math.round(rect.bound.box?.height || rect.bound.height);
         // self/child only paint their own box/background, so ignore innerHTML
-        const body = rect.minor === "self" || rect.minor === "child" ? "" : el.innerHTML.replace(/\s(?:data-idx|data-bloom|title)="[^"]*"/g, "");
+        const body = !(rect.state & Rect.ST_COMPOSITE) ? "" : el.innerHTML.replace(/\s(?:data-idx|data-bloom|title)="[^"]*"/g, "");
 
         return Precept.simhash([mip, rect.minor, el.tagName, w, h, st.color, st.backgroundColor, st.backgroundImage, st.borderColor, st.borderRadius, body].join("|"));
       },
@@ -409,6 +409,7 @@ const View = Object.freeze(
               Utils.load(v, { io: "xml", node: "main" }).finally(() => Mod.view.add());
             } else if (key === "inPolar") {
               Props.grade.inPolar = v;
+              Props.grade.rects.forEach((r) => (r.frame = -1));
             } else if (key === "arc") {
               Assets.warpLens.set(v);
             } else if (key === "delay") {
@@ -581,7 +582,7 @@ const UX = Object.seal({
       });
     }
 
-    if (!TTime.st.flush.fuse) {
+    if (!TTime.st.fuse.flush) {
       Utils.dpr();
       //if (grade?.atlas) grade.atlas.dpr = Props.fov.dpr;
     }
@@ -693,9 +694,9 @@ const UX = Object.seal({
     let uxLoss = false;
 
     if (!uxPass) {
-      const uxPure = e.type === "pointermove" && !rect.ux.u.has("phase");
-      const uxIdle = e.type === "pointermove" && !rect.ux.u.size && !TTime.st.pingpong;
-      const uxDeep = rect.minor === "native" && (rect.ux.u.size || rect.ux.o > 1);
+      const uxPure = e.type === "pointermove" && !(rect.css.diff & Rect.DF_PHASE);
+      const uxIdle = e.type === "pointermove" && !rect.css.diff && !TTime.st.pingpong;
+      const uxDeep = rect.minor === "native" && (rect.css.diff !== 0 || rect.ux.o > 1);
       if (uxDeep && controls) controls.enablePan = false;
 
       uxLoss = !uxDeep && (uxPure || uxIdle);
@@ -746,7 +747,7 @@ const UX = Object.seal({
     NodeWalker.dispatchEvent(event);
 
     if (e.type === "click" || e.type === "pointerdown") {
-      rect.ux.u.add("phase");
+      rect.css.diff |= Rect.DF_PHASE;
       grade.major.queue.add(rect.idx);
       Mod.step.sync(grade, "event");
     }
@@ -1002,34 +1003,23 @@ const Mod = {
       const depth = opts.depth - zSlot;
       console.log("zSlot", opts.zSlot);
 
-      /**
-       * Apply rated class (major:minor) and ux priority, to map DOM:THREE
-       * @param {Rect} rect
-       * @param {Number} z depth from root, per precept
-       * @param {String} mat material type sets ux policy
-       * @param {Boolean} unset toggle style quirks for transcribe process..?
-       */
+      // 1. Inside Mod.view.treeDeep -> setRect(rect, z, mat, unset):
       function setRect(rect, z, mat, unset) {
         if (rect) {
           rect.minor = mat;
-          //rect.z = zSlot + z;
           rect.z = Math.min(zSlot + z, Props.opt.depth);
+          if (mat === "poster" || mat === "native") rect.state |= Rect.ST_COMPOSITE;
 
-          // NOTE: atlas excludes rect.minor type "native" that matches CORS... to CSS3D
-          // ... atlas "poster" became first-class, so the logic is !!BetterLate
           const other = rect.minor === "loader" || rect.minor === "wire" || rect.el.matches([Precept.cors, Precept.native3d]);
           rect.major = other ? "other" : "atlas";
 
-          // accumulate running area on atlas during treeDeep (excludes unstyled self)
-          if (rect.major === "atlas" && (rect.minor === "poster" || rect.minor === "native")) {
+          if (rect.major === "atlas" && rect.state & Rect.ST_COMPOSITE) {
             Utils.eq(rect.bound.width * rect.bound.height, { avg: grade.atlas.avg });
           }
 
-          // elevate priority for ux update (not hyperlinks or CSS3D)
           const uxin = rect.minor === "native" && rect.el.tagName !== "A" && rect.major !== "other" ? 1 : 0;
           rect.ux.i = uxin;
 
-          // Class to unset quirks (inherit transform, details...)
           unset = unset || rect.el.matches(Precept.unset);
           if (unset) {
             rect.unset = true;
@@ -1037,11 +1027,9 @@ const Mod = {
           }
 
           Mod.set.key(grade, rect);
-          if (!rect.inFovea(grade)) {
+          if (!(rect.state & Rect.ST_FOVEA)) {
             UX.oIntersect?.observe(rect.el);
           }
-
-          // NOTE: initial count of ground truth here, if await...?
         }
         return unset;
       }
@@ -1247,7 +1235,7 @@ const Mod = {
         grade.elsMin++;
 
         if (rect.major === "atlas") {
-          if (rect.minor === "poster" || rect.minor === "native") {
+          if (rect.state & Rect.ST_COMPOSITE) {
             const atlas = grade.atlas;
             const area = rect.bound.box.width * rect.bound.box.height;
             let mip = "+0.25";
@@ -1267,10 +1255,12 @@ const Mod = {
             }
             if (rect.minor === "native" && mip === "+0.25") mip = "+0.50";
             rect.uv = Rect.makeUV(mip);
-          } else if (rect.minor === "self" || rect.minor === "child") {
+          } else {
             const style = !rect.css.style?.none ? rect.css.style : window.getComputedStyle(rect.el);
-            const isStyled = style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.borderStyle !== "none";
-            if (isStyled) rect.uv = Rect.makeUV("+0.25");
+            if (style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.borderStyle !== "none") {
+              rect.css.flags |= Rect.CSS_STYLED;
+              rect.uv = Rect.makeUV("+0.25");
+            }
           }
         } else if (rect.major === "other") {
           rect.add = 1;
@@ -1358,6 +1348,8 @@ const Mod = {
       }
 
       rect.inPolar = vis;
+      if (vis + 0.5 >= (grade?.inPolar ?? Props.opt.inPolar)) rect.state |= Rect.ST_FOVEA;
+      else rect.state &= ~Rect.ST_FOVEA;
       return vis;
     },
     /**
@@ -1379,40 +1371,36 @@ const Mod = {
           const { ux, css: rCss, diffs: rDiffs } = rect;
           const { diffs, nums, cache } = css.scratch;
 
-          // 1. Stash transient pre-pass state on shared scratch
-          diffs.phase = ux.u.has("phase");
+          // 1. Stash transient pre-pass transform state & reset per-frame delta mask
+          const prevPhase = (rCss.diff & Rect.DF_PHASE) !== 0;
           Object.assign(diffs.rotation, rCss.rotation);
           diffs.scale = rCss.scale;
           diffs.matrix = rCss.matrix;
 
-          const tweenProps = Precept.tween;
-          for (let i = 0; i < tweenProps.length; i++) {
-            const prop = tweenProps[i];
-            diffs.tween[prop] = rCss.tween[prop];
-            rCss.tween[prop] = rCss.style[prop];
-          }
-
-          // 2. Stash persistent simhash onto rect.diffs & reset rect.css in-place
           rDiffs.simhash = rCss.simhash;
-          //ux.o = 0;
-          ux.u.clear();
+          rCss.diff = 0;
           rCss.rotation.x = rCss.rotation.y = rCss.rotation.z = 0;
           rCss.scale = 1;
           rCss.matrix = 0;
           rCss.simhash = null;
 
-          // 3. Explicit diffs feature (resolve computed style on first pass or active triggers)
-          if (rCss.style.none && (rect.frame < 0 || ux.i || !TTime.st.flush.fuse || rDiffs.simhash)) {
+          // 2. Resolve computed style on first pass or active triggers
+          if (rCss.style.none && (rect.frame < 0 || ux.i || !TTime.st.fuse.flush || rDiffs.simhash)) {
             rCss.style = window.getComputedStyle(rect.el);
           }
-          const matrix = Utils.diffs("matrix", { rect: rect });
-          if (rect.major === "atlas") Utils.diffs("phase", { rect: rect, capture: grade.capture });
-          const hasTween = Utils.diffs("tween", { rect: rect });
-          const priority = hasTween || ux.u.has("phase") || diffs.phase || matrix;
+          const matrix = Utils.diffs("matrix", { rect });
+          if (rect.major === "atlas" && Utils.diffs("phase", { rect, capture: grade.capture })) {
+            rCss.diff |= Rect.DF_PHASE;
+          }
+          const hasTween = Utils.diffs("tween", { rect });
+          const priority = hasTween || rCss.diff & Rect.DF_PHASE || prevPhase || matrix;
           ux.o = priority ? ux.i + 1 : 0;
-          if (rCss.style.none && (ux.o || ux.u.size)) rCss.style = window.getComputedStyle(rect.el);
+          if (rCss.style.none && (ux.o || rCss.diff & Rect.DF_PHASE)) {
+            rCss.style = window.getComputedStyle(rect.el);
+          }
 
-          // 4. Persistent top-down parent transform inheritance + static transform memoization
+          // 3. Persistent cache entry (parent inheritance + memoized style/transform taxonomy)
+          const tweenProps = Precept.tween;
           let entry = cache.get(rect);
           if (!entry) {
             entry = {
@@ -1428,18 +1416,19 @@ const Mod = {
               lrz: 0,
               lscale: 1,
               lmat: 0,
+              localFlags: rCss.flags & Rect.CSS_STYLED,
+              tweenVals: new Array(tweenProps.length),
               hasTween: false,
               wasPhase: false,
             };
             cache.set(rect, entry);
-          } else if (!TTime.st.flush.fuse) {
+          } else if (!TTime.st.fuse.flush) {
             entry.parentEl = rect.el.parentElement?.closest("[data-idx]") || null;
           }
 
           const parentRect = entry.parentEl ? grade.rects.get(entry.parentEl.dataset.idx) : null;
           const parentCache = parentRect ? cache.get(parentRect) : null;
 
-          // Inherit parent's persistent cumulative transform even if parent was idle this frame
           if (parentCache) {
             rCss.rotation.x = parentCache.rx;
             rCss.rotation.y = parentCache.ry;
@@ -1448,12 +1437,14 @@ const Mod = {
             rCss.matrix = parentCache.matrix;
           }
 
+          // 4. Memoized local transform & static CSS taxonomy extraction
           const style = rCss.style;
           const transformStr = style && !style.none ? style.transform || "none" : "none";
           if (transformStr !== entry.raw) {
             entry.raw = transformStr;
             entry.lrx = entry.lry = entry.lrz = entry.lmat = 0;
             entry.lscale = 1;
+            entry.localFlags &= ~(Rect.CSS_XFORM_2D | Rect.CSS_XFORM_3D);
 
             if (transformStr !== "none") {
               const matrix3d = transformStr.match(Precept.matrix.m3d);
@@ -1493,6 +1484,7 @@ const Mod = {
                     entry.lry = Utils.eq(ry);
                     entry.lrz = Utils.eq(rz);
                     entry.lmat = 1;
+                    entry.localFlags |= Rect.CSS_XFORM_3D;
                   }
                 }
               } else {
@@ -1505,6 +1497,7 @@ const Mod = {
                     entry.lscale = Math.sqrt(v0 * v0 + v1 * v1);
                     entry.lrz = Utils.eq(Math.atan2(v1, v0));
                     entry.lmat = 1;
+                    entry.localFlags |= Rect.CSS_XFORM_2D;
                   }
                 }
               }
@@ -1525,73 +1518,101 @@ const Mod = {
           entry.scale = rCss.scale;
           entry.matrix = rCss.matrix;
 
-          // 5. Implicit pre/post diff resolution
-          const newHTML = rDiffs.simhash;
-          const newTween = !Utils.eq(diffs.tween, { diff: rCss.tween });
-          const newTranslate = !Utils.eq(rDiffs.bound, { diff: rect.bound });
-
-          if (matrix || newTranslate || diffs.matrix !== rCss.matrix) {
-            const newRotate = !Utils.eq(diffs.rotation, { diff: rCss.rotation });
-            const newScale = Utils.eq(rCss.scale) !== Utils.eq(diffs.scale);
-            const newTransform = newRotate || newScale;
-
-            if (newTransform || newTranslate) {
-              ux.u.add("matrix");
-            } else if (!newTranslate) {
-              ux.u.delete("matrix");
+          let flags = entry.localFlags;
+          if (style && !style.none) {
+            if (style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.borderStyle !== "none") {
+              flags |= Rect.CSS_STYLED;
             }
+            if (style.zIndex >= 9 && (style.position === "fixed" || style.position === "absolute")) {
+              flags |= Rect.CSS_FLOW;
+            }
+            if (!/^0s(, 0s)*$/.test(style.transitionDuration) && style.transitionProperty !== "none") {
+              flags |= Rect.CSS_TRANS;
+            }
+            if (style.animationName !== "none" && style.animationPlayState === "running") {
+              flags |= Rect.CSS_ANIM;
+            }
+          }
+          if (rCss.rotation.x || rCss.rotation.y || rCss.rotation.z) flags |= Rect.CSS_ROTATE;
+          if (Utils.eq(rCss.scale) !== 1) flags |= Rect.CSS_SCALE;
+          rCss.flags = flags;
 
-            if (ux.u.has("matrix")) {
-              const newSize = !Utils.eq(rDiffs.bound.box, { diff: rect.bound.box }) || newScale;
-              const newScroll = newTranslate && !newSize && !rCss.matrix;
-              if (newScroll && !TTime.st.pingpong) {
-                ux.u.delete("tween");
+          // 5. Single-pass pre/post diff resolution into rCss.diff bitmask
+          let diff = rCss.diff;
+          if (rDiffs.simhash) diff |= Rect.DF_HTML;
+
+          if (style && !style.none) {
+            const prevVals = entry.tweenVals;
+            for (let i = 0; i < tweenProps.length; i++) {
+              const val = style[tweenProps[i]];
+              if (prevVals[i] !== val) {
+                prevVals[i] = val;
+                diff |= Rect.DF_TWEEN;
               }
             }
           }
 
-          if (!newTween && !hasTween && ux.u.has("tween")) {
-            if (!ux.u.has("phase")) ux.u.delete("tween");
-          } else if ((newTween || hasTween) && !ux.u.has("tween")) {
-            ux.u.add("tween");
+          const prevB = rDiffs.bound;
+          const curB = rect.bound;
+          if (prevB.left !== curB.left || prevB.top !== curB.top || prevB.width !== curB.width || prevB.height !== curB.height) {
+            diff |= Rect.DF_TRANSLATE;
           }
 
-          if (newHTML) {
-            ux.o++;
-            ux.u.add("tween");
+          if (matrix || diff & Rect.DF_TRANSLATE || diffs.matrix !== rCss.matrix) {
+            if (!Utils.eq(diffs.rotation, { diff: rCss.rotation })) diff |= Rect.DF_ROTATE;
+            if (Utils.eq(rCss.scale) !== Utils.eq(diffs.scale)) diff |= Rect.DF_SCALE;
+
+            if (diff & (Rect.DF_TRANSLATE | Rect.DF_ROTATE | Rect.DF_SCALE)) {
+              const sizeChanged = !Utils.eq(prevB.box, { diff: curB.box }) || (diff & Rect.DF_SCALE) !== 0;
+              if (sizeChanged) diff |= Rect.DF_SIZE;
+              else if (diff & Rect.DF_TRANSLATE && !rCss.matrix) diff |= Rect.DF_SCROLL;
+            }
           }
 
-          // Persist active tween & mouseleave phase unset across frames
-          const isPhaseNow = ux.u.has("phase");
+          // Phase exit hold & transition tail-call
+          const isPhaseNow = (diff & Rect.DF_PHASE) !== 0;
           if (!isPhaseNow && entry.wasPhase) {
             ux.o++;
-            ux.u.add("phase");
-            if (TTime.st.gate) entry.wasPhase = false; // hold unset pulse until a gate tick guarantees atlas repaint
+            diff |= Rect.DF_PHASE;
+            const tailMs = Utils.diffs("tween", { rect, ms: true });
+            const remainMs = tailMs - TTime.delay * 0.5;
+            if (remainMs > 0) {
+              TTime.due(rect.idx, remainMs, {
+                flush: true,
+                fn: ({ key, status, ms }) => {
+                  console.log(`Auto-unset complete for [data-idx="${key}"]:`, { status, ms });
+                },
+              });
+            }
+            if (TTime.st.gate) entry.wasPhase = false;
           } else {
             entry.wasPhase = isPhaseNow;
           }
-          entry.hasTween = Boolean(hasTween || newTween);
 
-          rDiffs.bound = {
-            left: rect.bound.left,
-            top: rect.bound.top,
-            width: rect.bound.width,
-            height: rect.bound.height,
-          };
+          if (diff & Rect.DF_HTML) ux.o++;
 
-          // Propagate child/parent cascade flag down to descendants in this top-down pass
           if (parentRect?.bloom?.mask & Bloom.F_XFORM) {
             rect.bloom.mask |= Bloom.F_XFORM;
           }
-          Bloom.classify(rect);
-          if (rect.bloom?.mask & Bloom.F_PUSH) ux.u.add("tween");
-          /*
-          if (bloom && opt.bloom) {
-            rect.el.toggleAttribute("data-bloom", rect.bloom.code !== Bloom.NONE);
-          } else if (rect.el.hasAttribute("data-bloom")) {
-            rect.el.removeAttribute("data-bloom");
+
+          if (parentRect && parentRect.css.diff & Rect.DF_XFORM) {
+            diff |= Rect.DF_XFORM;
           }
-            */
+
+          rCss.diff = diff;
+          entry.hasTween = Boolean(hasTween || diff & Rect.DF_TWEEN);
+
+          rDiffs.bound = {
+            left: curB.left,
+            top: curB.top,
+            width: curB.width,
+            height: curB.height,
+          };
+
+          Bloom.classify(rect);
+          if (rect.bloom?.mask & Bloom.F_PUSH) {
+            rCss.diff |= Rect.DF_TWEEN;
+          }
 
           rect.frame = frame;
           if (frame === 0) rect.frame += 0.001;
@@ -1601,7 +1622,7 @@ const Mod = {
         scratch: {
           nums: new Float64Array(16),
           cache: new WeakMap(),
-          diffs: { phase: false, rotation: { x: 0, y: 0, z: 0 }, scale: 1, matrix: 0, tween: {} },
+          diffs: { rotation: { x: 0, y: 0, z: 0 }, scale: 1, matrix: 0 },
         },
       },
     ),
@@ -1766,8 +1787,9 @@ const Mod = {
             // perspective is misleading: non-orthographic camera versus DOM css pixels
             // ThreeJS instance object incorrectly inherits nested child rotation (mostly xy)
             //obj.rotation.order = "YXZ"; // yaw-pitch or since most matrix2d rotate is z, ZYX...
-            const { x: rX, y: rY, z: rZ } = css.rotation;
-            if (rX || rY || rZ) {
+            //const { x: rX, y: rY, z: rZ } = css.rotation;
+            if (css.flags & Rect.CSS_ROTATE) {
+              const { x: rX, y: rY, z: rZ } = css.rotation;
               const gimbal = rZ && (rX || rY) ? -1 : 1;
               dummy.rotation.set(rX || 0, rY ? -rY : 0, rZ ? -rZ * gimbal : 0);
             } else {
@@ -1809,7 +1831,9 @@ const Mod = {
           obj.updateMatrix();
         }
 
-        if (skipXform) return Bloom.SKIP_XFORM;
+        if (skipXform || (rect.frame >= 0 && !hasScroll && !(rect.css.diff & Rect.DF_XFORM) && rect.add !== 1)) {
+          return Bloom.SKIP_XFORM;
+        }
         //
         // Matrix Frame Update
         transform(object);
@@ -1988,10 +2012,7 @@ const Mod = {
 
         Bloom.sync(opt.bloom, grade);
 
-        const gate = step.sync === 0 || (step.queue.has("delay") && TTime.st.gate) || (step.queue.has("scroll") && TTime.st.pingpong);
-
-        // In Mod.step.rate (around line 900):
-        const root = grade.el.parentElement;
+        const root = grade.el.parentElement || grade.el;
         if (root && (TTime.st.gate || step.queue.has("scroll"))) {
           for (const key of ["hover", "active", "focus"]) {
             const set = (grade.capture[key] ||= new Set());
@@ -2002,8 +2023,7 @@ const Mod = {
           }
         }
 
-        const fuseOpen = !TTime.st.flush.fuse;
-        const dirtyBroad = Boolean(fuseOpen || step.sync === 0 || TTime.st.gate || (step.queue.has("scroll") && TTime.st.pingpong));
+        const fuseOpen = !TTime.st.fuse.flush;
         let keyed = false;
         const isLayoutShift = step.sync === 0 || step.queue.has("scroll") || step.queue.has("resize");
 
@@ -2017,54 +2037,53 @@ const Mod = {
           const b = Bloom.decay(rect, fuseOpen);
           const { ux } = rect;
 
-          const wasPolar = rect.inFovea();
-          const phase = ux.u.has("phase") || grade.capture.hover?.has(rect.el) || grade.capture.focus?.has(rect.el) || grade.capture.active?.has(rect.el);
+          const fuseDue = idx in TTime.st.fuse && TTime.due(idx, 0);
+          if (fuseDue) {
+            rect.state |= Rect.ST_REQUEUE;
+            ux.o++;
+          }
 
-          // Skip getBoundingClientRect() on settled off-screen rects between scroll/resize/fuse sweeps
-          if (!wasPolar && !fuseOpen && !isLayoutShift && !phase && rect.frame >= 0 && !rect.css.simhash) {
+          const wasFovea = (rect.state & Rect.ST_FOVEA) !== 0;
+          const phase = fuseDue || (rect.css.diff & Rect.DF_PHASE) !== 0 || grade.capture.hover?.has(rect.el) || grade.capture.focus?.has(rect.el) || grade.capture.active?.has(rect.el);
+
+          if (!wasFovea && !fuseOpen && !isLayoutShift && !phase && rect.frame >= 0 && !rect.css.simhash) {
             rect.frame = step.frame;
             continue;
           }
 
           Mod.set.inPolar(rect);
-          const inPolar = rect.inFovea();
+          const inFovea = (rect.state & Rect.ST_FOVEA) !== 0;
 
-          if (inPolar && !(rect.state & Rect.ST_KEYED)) {
+          if (inFovea && !(rect.state & Rect.ST_KEYED)) {
             Mod.set.key(grade, rect);
             keyed = true;
           }
 
-          // Prune off-screen rects completely between flush.fuse sweeps
-          if (!inPolar && !wasPolar && !fuseOpen && rect.frame >= 0) {
+          if (!inFovea && !wasFovea && !fuseOpen && rect.frame >= 0) {
             rect.frame = step.frame;
             continue;
           }
 
-          // In Mod.step.rate (around line 932):
           const entry = Mod.set.css.scratch?.cache.get(rect);
-          const boundaryCrossed = wasPolar !== inPolar;
-          const unpainted = inPolar && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED) && !(rect.state & Rect.ST_DIRTY);
-          if (!unpainted && !Bloom.shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry })) {
+          const boundaryCrossed = wasFovea !== inFovea;
+          if (!Bloom.shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry })) {
             rect.frame = step.frame;
             continue;
           }
 
           b.mask |= Bloom.F_WAVE;
-          if (!wasPolar && inPolar) ux.o++;
+          if (!wasFovea && inFovea) ux.o++;
           Mod.set.css(rect, step.frame, opt.bloom);
-          if (unpainted) step.basePaint = true;
+          if (inFovea && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED)) step.basePaint = true;
 
-          if (ux.o || ux.u.size || boundaryCrossed || rect.frame < 0) {
+          if (ux.o || rect.css.diff || boundaryCrossed || rect.frame < 0) {
             step.queue.add(idx);
             if (rect.el.tagName === "BODY") continue;
           }
 
-          // Bloom children to enqueue interval, for props like inPolar, ux.u.size (tween)
-          // In Mod.step.rate (around line 947):
           let push_child = push_bloom.get(rect);
-          if ((fuseOpen || !push_child) && inPolar && rect.el !== document.body && (rect.minor === "poster" || rect.minor === "native")) {
+          if ((fuseOpen || !push_child) && inFovea && rect.el !== document.body && rect.state & Rect.ST_COMPOSITE) {
             const child = rect.el.querySelectorAll(push_select);
-
             if (!push_child) {
               push_child = new Set();
               push_bloom.set(rect, push_child);
@@ -2072,11 +2091,11 @@ const Mod = {
               push_child.clear();
             }
 
-            let max_depth = 64;
+            let max_depth = 32;
             for (const node_capt of child) {
               if (max_depth-- > 0) {
                 const idx_capt = node_capt.dataset["idx"];
-                const style = window.getComputedStyle(node_capt);
+                const style = grade.rects.get(idx_capt)?.css?.style || window.getComputedStyle(node_capt);
                 let tween = Utils.diffs("tween", { rect: { css: { style: style } } });
 
                 if (rect.diffs.simhash) tween = true;
@@ -2088,8 +2107,7 @@ const Mod = {
           }
           if (entry) entry.hasPushChild = Boolean(push_child?.size);
 
-          // smokeTerm: gate child propagation wave
-          if (push_child && push_child.size && TTime.st.gate && inPolar) {
+          if (push_child && push_child.size && TTime.st.gate && inFovea) {
             for (const node_capt of push_child) {
               const idx_capt = node_capt.idx;
 
@@ -2098,13 +2116,13 @@ const Mod = {
                 if (!rect_capt) continue;
 
                 Mod.set.inPolar(rect_capt);
-                if (rect_capt.inFovea()) {
+                if (rect_capt.state & Rect.ST_FOVEA) {
                   Mod.set.css(rect_capt, step.frame, opt.bloom);
                 }
               } else if (node_capt?.css.tween) {
                 const push_back = grade.rects.get(node_capt.push_back);
-                const energyOk = TTime.quality > 0.33 && Boolean(TTime.st.flush.fuse);
-                push_back.ux.u.add("tween");
+                const energyOk = TTime.quality > 0.33 && Boolean(TTime.st.fuse.flush);
+                push_back.css.diff |= Rect.DF_TWEEN;
                 Bloom.infect(push_back, energyOk);
                 step.queue.add(push_back.idx);
               }
@@ -2112,7 +2130,14 @@ const Mod = {
           }
 
           if (opt.arc) {
-            rect.ux.u.add("matrix");
+            rect.css.diff |= Rect.DF_ROTATE;
+          }
+        }
+
+        // Drain any non-rect custom keys scheduled on TTime.st.fuse
+        for (const key in TTime.st.fuse) {
+          if (key !== "flush" && !grade.rects.has(key)) {
+            TTime.due(key, 0);
           }
         }
 
@@ -2142,48 +2167,16 @@ const Mod = {
 
       let batchDecoded = 0;
       let pendingInBatch = 0;
-      const fuseOpen = !TTime.st.flush.fuse;
-
-      // In Mod.step.atlas:
-      const isContent = (rect) => rect.minor === "poster" || rect.minor === "native";
-      function bprop(rect) {
-        const hasDelta = (rect.state & Rect.ST_REQUEUE) !== 0 || rect.ux.u.has("phase") || rect.ux.u.has("tween") || rect.ux.o > 0;
-        if (rect.state & Rect.ST_DIRTY) {
-          if (hasDelta) rect.state |= Rect.ST_REQUEUE;
-          return false;
-        }
-        if (!(rect.state & Rect.ST_PAINTED)) return true;
-        if (!rect.inFovea() || !hasDelta) return false;
-        if (rect.lod === 2 && TTime.quality < 0.5 && rect.ux.u.has("tween") && rect.ux.u.size === 1) return false;
-
-        // Relegate passive self/child boxes to flush.fuse sweeps or active :phase
-        if (!isContent(rect) && !rect.ux.u.has("phase") && !fuseOpen) return false;
-
-        const inCore = rect.inPolar >= grade.inPolar;
-        return rect.ux.u.has("phase") || (inCore && TTime.st.pingpong) || fuseOpen;
-      }
-
-      // Tier 0: active :phase or unpainted initial spawn
-      // Tier 1: core viewport composite/animation (aged ST_REQUEUE beats fresh same-tier)
-      // Tier 2: bleed viewport or passive self/child background sweep
-      const prioOf = (rect) => {
-        if (rect.ux.u.has("phase") || !(rect.state & Rect.ST_PAINTED)) return 0;
-        if (isContent(rect) && rect.inPolar >= grade.inPolar) {
-          return rect.state & Rect.ST_REQUEUE ? 1 : 2;
-        }
-        return 3;
-      };
 
       const candidates = [];
       for (const idx of step.queue) {
         const rect = grade.rects.get(idx);
-        if (rect?.uv?.mip && bprop(rect)) {
-          candidates.push({ rect, prio: prioOf(rect) });
-        }
+        const prio = rect ? rect.bprop(grade) : -1;
+        if (prio >= 0) candidates.push({ rect, prio });
       }
       candidates.sort((a, b) => a.prio - b.prio || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0));
 
-      const MAX_IN_FLIGHT = TTime.quality < 0.5 ? 6 : 12;
+      const MAX_IN_FLIGHT = TTime.sliceBudget();
       drain.active ||= 0;
 
       const totalBatch = candidates.length;
@@ -2345,7 +2338,7 @@ const Mod = {
         let options = { style: {} };
         options.style.transform = options.style.animation = "";
 
-        if (rect.css?.style && Utils.diffs("flow", { rect })) {
+        if (rect.css.flags & Rect.CSS_FLOW) {
           options.style.top = options.style.right = options.style.bottom = options.style.left = "initial";
         }
 
@@ -2354,7 +2347,7 @@ const Mod = {
           options.height = rect.bound.box.height;
         }
 
-        if (rect.minor === "self" || rect.minor === "child") {
+        if (!(rect.state & Rect.ST_COMPOSITE)) {
           options.filter = Clone.filterRoot;
           options.onClone = Clone.cloneRoot;
           options.stylePropertiesForNode = () => Clone.styleRoot;
@@ -2418,7 +2411,7 @@ const Mod = {
        */
       function bprop(rect) {
         // NOTE: inPolar gates rate (and push_back), but also flush ux detached after loss (scrolling, collapsing...)
-        return rect.frame < 0 || queue.has(rect.idx) || ((rect.ux.u.size || rect.ux.o) && !TTime.st.flush.fuse);
+        return rect.frame < 0 || queue.has(rect.idx) || ((rect.css.diff !== 0 || rect.ux.o) && !TTime.st.fuse.flush);
       }
 
       let count = 0;
@@ -2432,7 +2425,7 @@ const Mod = {
         if (paint && !isAtlas) continue;
 
         const rate = bprop(rect); //|| rect.minor === "wire";
-        const inPolar = rect.inFovea(); // bleed+0.5 makes safe area
+        const inPolar = (rect.state & Rect.ST_FOVEA) !== 0; // bleed+0.5 makes safe area
 
         if (!isAtlas) {
           //
@@ -2456,7 +2449,7 @@ const Mod = {
             }
 
             // other bloom wireframe
-            if (Props.opt.bloom && rect.ux.u.size) {
+            if (Props.opt.bloom && rect.css.diff) {
               rect.obj.traverse((c) => {
                 if (c.isMesh) {
                   const mats = [].concat(c.material).filter((m) => m && m !== Assets.mat_line && !m.userData?.cache);
@@ -2529,7 +2522,7 @@ const Mod = {
           //
           // Primitive feature differ (backgroundColor)
           // TODO: ad-hoc flags (clipping scroll, linked:toolgroup, catmull metaballs)
-          if (!Props.opt.bloom && inPolar && (rate || rect.ux.u.has("tween") || rect.ux.u.has("phase"))) {
+          if (!Props.opt.bloom && inPolar && (rate || rect.css.diff & (Rect.DF_TWEEN | Rect.DF_PHASE))) {
             // Instance color phase (pre/post)
             instanced.getColorAt(i, swatch.old);
 
@@ -2560,7 +2553,7 @@ const Mod = {
           if (rate || inPolar) {
             if (uv && uv.w > 0) {
               // rated structure/hierarchy crossed boundary
-              if (uv && uv.w > 0 && rect.state & Rect.ST_PAINTED && inPolar) {
+              if (rect.state & Rect.ST_PAINTED && inPolar) {
                 x = uv.wX;
                 y = 1 - uv.wY;
                 z = uv.w;
@@ -2593,7 +2586,7 @@ const Mod = {
 
       //
       // Commit Updates
-      if (instanced.count !== count || !TTime.st.flush.fuse) {
+      if (instanced.count !== count || !TTime.st.fuse.flush) {
         instanced.count = count;
         instanced.computeBoundingBox();
         instanced.computeBoundingSphere();
@@ -2803,17 +2796,43 @@ class Grade {
 /**
  * Records state type of graded element
  */
+/**
+ * Records state type of graded element
+ */
 class Rect {
+  // Lifecycle & Domain (rect.state)
   static ST_KEYED = 1 << 0;
   static ST_CELL = 1 << 1;
   static ST_PAINTED = 1 << 2;
   static ST_DIRTY = 1 << 3;
   static ST_REVOKED = 1 << 4;
   static ST_REQUEUE = 1 << 5;
+  static ST_COMPOSITE = 1 << 6; // poster | native (subtree raster)
+  static ST_FOVEA = 1 << 7; // inPolar + 0.5 >= grade.inPolar
 
-  inFovea = function (grade = Props.grade) {
-    return this.inPolar + 0.5 >= grade.inPolar;
-  };
+  // Memoized CSS Traits (rect.css.flags) — Low nibble: paint/flow | High nibble: transform
+  static CSS_STYLED = 1 << 0;
+  static CSS_FLOW = 1 << 1;
+  static CSS_TRANS = 1 << 2;
+  static CSS_ANIM = 1 << 3;
+  static CSS_XFORM_2D = 1 << 4;
+  static CSS_XFORM_3D = 1 << 5;
+  static CSS_ROTATE = 1 << 6;
+  static CSS_SCALE = 1 << 7;
+
+  // Frame Pre/Post Deltas (rect.css.diff) — Low nibble: raster | High nibble: geometry/xform
+  static DF_HTML = 1 << 0;
+  static DF_TWEEN = 1 << 1;
+  static DF_PHASE = 1 << 2;
+  static DF_SCROLL = 1 << 3;
+  static DF_TRANSLATE = 1 << 4;
+  static DF_ROTATE = 1 << 5;
+  static DF_SCALE = 1 << 6;
+  static DF_SIZE = 1 << 7;
+
+  // Domain Compound Masks
+  static DF_RASTER = Rect.DF_HTML | Rect.DF_TWEEN | Rect.DF_PHASE;
+  static DF_XFORM = Rect.DF_TRANSLATE | Rect.DF_ROTATE | Rect.DF_SCALE | Rect.DF_SIZE;
 
   static makeUV(mip = "") {
     return { mip, baseMip: mip, w: 0, x: 0, y: 0, wX: 0, wY: 0, slots: null, sharedKey: "" };
@@ -2824,7 +2843,7 @@ class Rect {
   add = -1;
   bloom = Bloom.make();
   bound = {};
-  css = { matrix: 0, rotation: { x: 0, y: 0, z: 0 }, scale: 1, style: { none: true }, tween: {}, simhash: false };
+  css = { flags: 0, diff: 0, matrix: 0, rotation: { x: 0, y: 0, z: 0 }, scale: 1, style: { none: true }, simhash: false };
   diffs = { bound: {}, simhash: false };
 
   el = null;
@@ -2835,16 +2854,54 @@ class Rect {
   lod = 0;
   major = "";
   minor = "";
+  obj = null;
+  paintFrame = 0;
   prevBound = null;
   unset = false;
 
   uv = Rect.makeUV();
-  ux = { i: 0, o: 0, u: new Set() };
+  ux = { i: 0, o: 0 };
   z = 0;
 
   constructor(node, opts = {}) {
     this.el = node;
     for (const k in opts) this[k] = opts[k];
+  }
+
+  /**
+   * Atlas eligibility & priority tier (-1: skip, 0: phase/unpainted, 1: requeued core, 2: core, 3: bleed/structural)
+   */
+  bprop(grade = Props.grade) {
+    if (!this.uv?.mip) return -1;
+
+    const st = this.state;
+    const isRequeue = (st & Rect.ST_REQUEUE) !== 0;
+    const isPhase = (this.css.diff & Rect.DF_PHASE) !== 0;
+    const hasRaster = (this.css.diff & Rect.DF_RASTER) !== 0 || (this.css.flags & Rect.CSS_ANIM) !== 0;
+    const hasDelta = isRequeue || hasRaster || this.ux.o > 0;
+
+    if (st & Rect.ST_DIRTY) {
+      if (hasDelta) this.state |= Rect.ST_REQUEUE;
+      return -1;
+    }
+
+    if (!(st & Rect.ST_PAINTED)) return 0;
+    if (!(st & Rect.ST_FOVEA) || !hasDelta) return -1;
+
+    const fuseOpen = !TTime.st.fuse.flush;
+    if (!isRequeue && this.lod === 2 && TTime.quality < 0.5 && (this.css.diff & Rect.DF_RASTER) === Rect.DF_TWEEN) {
+      return -1;
+    }
+
+    const isComposite = (st & Rect.ST_COMPOSITE) !== 0;
+    if (!isComposite && !isPhase && !isRequeue && !fuseOpen) return -1;
+
+    const inCore = this.inPolar >= grade.inPolar;
+    if (!isPhase && !isRequeue && !(inCore && TTime.st.pingpong) && !fuseOpen) return -1;
+
+    if (isPhase) return 0;
+    if (isComposite && inCore) return isRequeue ? 1 : 2;
+    return 3;
   }
 }
 
@@ -2988,7 +3045,7 @@ class Clone {
 
     let stage = 0;
     //if (TTime.quality <= 0.25 || fov.dpr <= 0.25) {
-    if ((TTime.quality <= 0.25 || fov.dpr <= 0.25) && !(rect.state & Rect.ST_PAINTED)) {
+    if (fov.dpr <= 0.25 || (TTime.quality <= 0.25 && !(rect.state & Rect.ST_PAINTED))) {
       stage = 2;
       options.filter = (n) => n === rect.el;
       options.stylePropertiesForNode = () => Clone.styleEconomy;
@@ -3022,7 +3079,7 @@ class Clone {
     const st = rect.css?.style && !rect.css.style.none ? rect.css.style : root.style;
     const bg = st.backgroundColor;
     const hasBg = bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
-    const tone = rect.minor === "self" || rect.ux?.u.has("tween") || hasBg ? (hasBg ? bg : st.borderColor) : st.color;
+    const tone = !(rect.state & Rect.ST_COMPOSITE) || rect.css.diff & Rect.DF_TWEEN || hasBg ? (hasBg ? bg : st.borderColor) : st.color;
     const stroke = tone && tone !== "rgba(0, 0, 0, 0)" ? tone : "rgba(128, 128, 128, 0.65)";
 
     if (root.tagName === "IMG") root.src = Clone.imagePlaceholder;
@@ -3071,6 +3128,7 @@ class Clone {
  */
 class TTime {
   static #TEX_FLOOR_MS = 1000 / 60;
+  static MAX_FUSE_MS = 30_000;
 
   static #budgetMs = TTime.#TEX_FLOOR_MS;
   static #delayMs = 500;
@@ -3086,7 +3144,7 @@ class TTime {
     gate: false,
     subsub: false,
     pingpong: false,
-    flush: { fuse: 0 },
+    fuse: { flush: 0 },
   });
 
   static {
@@ -3118,7 +3176,7 @@ class TTime {
 
     if (advance && gate) {
       TTime.#lastGateMs = now;
-      TTime.due("fuse", 1000, now);
+      TTime.due("flush", 1000, { now });
       if (pingpong) TTime.#lastTexMs = now;
     }
 
@@ -3132,20 +3190,75 @@ class TTime {
 
   static reset() {
     TTime.#lastGateMs = TTime.#lastTexMs = TTime.#lastWorkMs = TTime.#workStartMs = 0;
-    TTime.st.flush.fuse = 0;
+    for (const k in TTime.st.fuse) {
+      if (k === "flush") TTime.st.fuse.flush = 0;
+      else delete TTime.st.fuse[k];
+    }
   }
 
-  static due(key = "fuse", spanMs = 1000, now = TTime.now) {
-    const deadline = TTime.st.flush[key];
-    if (!deadline) {
-      TTime.st.flush[key] = now + spanMs;
+  static due(key = "flush", spanMs = 1000, opts = {}) {
+    const now = opts.now ?? performance.now();
+
+    if (key === "flush") {
+      const deadline = TTime.st.fuse.flush;
+      if (!deadline) {
+        TTime.st.fuse.flush = now + spanMs;
+        return false;
+      }
+      if (now >= deadline) {
+        TTime.st.fuse.flush = 0;
+        return true;
+      }
       return false;
     }
-    if (now >= deadline) {
-      TTime.st.flush[key] = 0;
-      return true;
+
+    let list = TTime.st.fuse[key];
+
+    if (spanMs > 0) {
+      const cap = opts.maxMs ?? TTime.MAX_FUSE_MS;
+      const at = now + Math.min(spanMs, cap);
+      const bucket = Math.max(16, TTime.#delayMs * 0.5);
+      if (!list) list = TTime.st.fuse[key] = [];
+
+      const slot = list.find((s) => Math.abs(s.at - at) <= bucket);
+      if (slot) {
+        slot.hits++;
+        if (opts.flush) slot.flush = true;
+        if (opts.fn) (slot.fns ||= new Set()).add(opts.fn);
+      } else {
+        list.push({
+          at,
+          flush: Boolean(opts.flush),
+          fns: opts.fn ? new Set([opts.fn]) : null,
+          hits: 1,
+        });
+      }
+      return false;
     }
-    return false;
+
+    if (!list?.length) return false;
+
+    let shouldFlush = false;
+    const graceMs = Math.max(TTime.#delayMs * 2, TTime.#TEX_FLOOR_MS * 4);
+
+    for (let i = list.length - 1; i >= 0; i--) {
+      const slot = list[i];
+      if (now >= slot.at) {
+        list.splice(i, 1);
+        if (slot.flush) shouldFlush = true;
+
+        if (slot.fns?.size) {
+          const lateMs = Math.max(0, now - slot.at);
+          const status = lateMs > graceMs ? "expired" : slot.hits > 1 ? "lowres" : "complete";
+          const payload = { key, status, ms: lateMs };
+          for (const fn of slot.fns) fn(payload);
+          slot.fns.clear();
+        }
+      }
+    }
+
+    if (!list.length) delete TTime.st.fuse[key];
+    return shouldFlush;
   }
 
   static commit() {
@@ -3154,6 +3267,10 @@ class TTime {
       TTime.#lastWorkMs = TTime.#lastWorkMs > 0 ? TTime.#lastWorkMs * 0.5 + sample * 0.5 : sample;
       TTime.#workStartMs = 0;
     }
+  }
+
+  static sliceBudget() {
+    return TTime.quality < 0.5 ? 6 : 12;
   }
 }
 
@@ -3165,15 +3282,13 @@ const Bloom = Object.freeze({
 
   F_WAVE: 1 << 0, // pre-qualified in rate
   F_PUSH: 1 << 1, // child -> parent infection
-  F_XFORM: 1 << 2, // matrix/bound changed
-  F_CSS: 1 << 3, // set.css already ran this frame
+  F_CSS: 1 << 2, // set.css already ran this frame
 
   SKIP_XFORM: Symbol("bloom.skipXform"),
 
   make: () => ({ mask: 0, code: 0, ttl: 0 }),
   ensure: (rect) => (rect.bloom && typeof rect.bloom === "object" ? rect.bloom : (rect.bloom = Bloom.make())),
 
-  // decay: stateless reset at rate entry; ttl > 0 survives 1 interlace skip
   decay(rect, fuseOpen) {
     const b = rect.bloom;
     if (fuseOpen || b.ttl <= 0) {
@@ -3187,7 +3302,6 @@ const Bloom = Object.freeze({
     return b;
   },
 
-  // infect: child -> parent; brown only while energy holds
   infect(parent, energyOk) {
     const b = parent.bloom;
     b.mask |= Bloom.F_PUSH;
@@ -3195,44 +3309,23 @@ const Bloom = Object.freeze({
     b.code = energyOk ? Bloom.BROWN : Bloom.RED;
   },
 
-  // preQualify: exact live frame-N check before calling set.css (zero off-by-one lag)
-  preQualify(rect, grade, fuseOpen, boundaryCrossed, livePhase, entry) {
-    if (fuseOpen || boundaryCrossed || livePhase || rect.frame < 0) return true;
-    if (rect.css.simhash || rect.ux.o > 0 || rect.ux.u.size > 0) return true;
-    if (entry?.hasTween || entry?.wasPhase) return true;
-    const b = rect.bloom;
-    if (b && (b.code !== Bloom.NONE || (b.mask & Bloom.F_PUSH) !== 0)) return true;
-
-    // Live layout/geometry delta check (catches drag-resize, inner form scroll, and sibling reflows immediately)
-    const cur = rect.bound;
-    const prev = rect.diffs.bound;
-    if (cur && prev && (cur.left !== prev.left || cur.top !== prev.top || cur.width !== prev.width || cur.height !== prev.height)) {
-      return true;
-    }
-    return false;
-  },
-
-  // classify: post-css; matrix wins -> evict shallow (runs regardless of opt.bloom)
   classify(rect) {
     const b = rect.bloom;
     b.mask |= Bloom.F_CSS;
-    const hasDiff = rect.ux.u.size > 0;
-    const hasMatrix = rect.ux.u.has("matrix");
-    if (hasMatrix) b.mask |= Bloom.F_XFORM;
+    const diff = rect.css.diff;
 
-    if (!hasDiff && !(b.mask & Bloom.F_PUSH)) {
+    if (!diff && !(b.mask & Bloom.F_PUSH)) {
       b.code = Bloom.NONE;
-    } else if (hasMatrix) {
-      b.code = Bloom.RED; // evicted: full transform required
+    } else if (diff & Rect.DF_XFORM) {
+      b.code = Bloom.RED;
     } else if (b.mask & Bloom.F_PUSH && b.code === Bloom.BROWN) {
-      b.code = Bloom.BROWN; // keep spread tag for frame paint
+      b.code = Bloom.BROWN;
     } else {
-      b.code = Bloom.GREEN; // pushed: shallow material/atlas path
+      b.code = Bloom.GREEN;
     }
     return b;
   },
 
-  // gate: independent skips for set.box (unified; runs regardless of opt.bloom)
   gate(rect, frame, hasScroll = false) {
     const b = rect.bloom;
     const sameFrame = rect.frame === frame;
@@ -3240,7 +3333,7 @@ const Bloom = Object.freeze({
       return { skipCss: sameFrame, skipXform: false };
     }
     const settledThisFrame = sameFrame && (b.mask & Bloom.F_CSS) !== 0;
-    const shallow = (b.mask & Bloom.F_WAVE) !== 0 && (b.mask & Bloom.F_XFORM) === 0;
+    const shallow = (b.mask & Bloom.F_WAVE) !== 0 && !(rect.css.diff & Rect.DF_XFORM);
     const hasObj = rect.major === "atlas" || Boolean(rect.obj);
 
     const skipCss = sameFrame;
@@ -3270,20 +3363,19 @@ const Bloom = Object.freeze({
     nodeBloom.value = enabled ? 1 : 0;
   },
 
-  // In Bloom:
   shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry }) {
+    const st = rect.state;
     if (fuseOpen || boundaryCrossed || phase || rect.frame < 0) return true;
-    if (rect.state & Rect.ST_REQUEUE || rect.css.simhash || rect.ux.o > 0 || rect.ux.u.size > 0) return true;
+    if (st & Rect.ST_FOVEA && rect.major === "atlas" && !(st & (Rect.ST_PAINTED | Rect.ST_DIRTY))) return true;
+    if (st & Rect.ST_REQUEUE || rect.css.simhash || rect.ux.o > 0 || rect.css.diff !== 0) return true;
     if (entry?.hasTween || entry?.wasPhase || entry?.hasPushChild) return true;
 
     const b = rect.bloom;
-    if (b && (b.code !== Bloom.NONE || (b.mask & (Bloom.F_PUSH | Bloom.F_XFORM)) !== 0)) return true;
+    if (b && (b.code !== Bloom.NONE || (b.mask & Bloom.F_PUSH) !== 0)) return true;
 
-    // Parent layout/transform cascade (table resize -> cells)
     const parentRect = entry?.parentEl ? grade.rects.get(entry.parentEl.dataset.idx) : null;
-    if (parentRect?.bloom?.mask & Bloom.F_XFORM) return true;
+    if (parentRect && parentRect.css.diff & Rect.DF_XFORM) return true;
 
-    // Live bound delta (drag-resize, inner scroll)
     const cur = rect.bound,
       prev = rect.diffs.bound;
     return Boolean(cur && prev && (cur.left !== prev.left || cur.top !== prev.top || cur.width !== prev.width || cur.height !== prev.height));
@@ -3579,8 +3671,26 @@ const Utils = Object.freeze({
         // newTranslate cannot be easily inferred from cascade, top/right/bottom/left
         differ = newFrame || newTransform || (style.transform && style.transform !== "none");
       } else if (type === "tween") {
-        // NOTE: loose definition (...transform, filter, overlay, allow-discrete)
-        differ = (!/^0s(, 0s)*$/.test(style.transitionDuration) && style.transitionProperty !== "none") || (style.animationName !== "none" && style.animationPlayState === "running");
+        const hasTrans = !/^0s(, 0s)*$/.test(style.transitionDuration) && style.transitionProperty !== "none";
+        const hasAnim = style.animationName !== "none" && style.animationPlayState === "running";
+        differ = hasTrans || hasAnim;
+
+        if (opts.ms) {
+          const toMs = (s) => (s || "0s").split(",").map((v) => (parseFloat(v) || 0) * (v.trim().endsWith("ms") ? 1 : 1000));
+          const maxSpan = (durStr, delStr) => {
+            const durs = toMs(durStr);
+            const dels = toMs(delStr);
+            let m = 0;
+            for (let i = 0; i < Math.max(durs.length, dels.length); i++) {
+              m = Math.max(m, (durs[i % durs.length] || 0) + (dels[i % dels.length] || 0));
+            }
+            return m;
+          };
+          const transMs = hasTrans ? maxSpan(style.transitionDuration, style.transitionDelay) : 0;
+          //const animMs = hasAnim && style.animationIterationCount !== "infinite" ? maxSpan(style.animationDuration, style.animationDelay) : 0;
+          return transMs;
+          //return Math.max(transMs, animMs);
+        }
       } else if (type === "flow") {
         // NOTE: if position overflows scrollOffset, canvas may not draw
         differ = style.zIndex >= 9 && (style.position === "fixed" || style.position === "absolute");
@@ -3596,11 +3706,6 @@ const Utils = Object.freeze({
 
         differ = rect.major === "atlas" && rect.minor !== "child" && (capture.hover?.has(rect.el) || capture.active?.has(rect.el) || capture.focus?.has(rect.el));
       }
-
-      //
-      // WARNING: direct update to rect
-      // ?? duplicate access get/set per frame ??
-      if (rect.ux) differ ? rect.ux.u.add(type) : rect.ux.u.delete(type);
 
       if (opts.node) {
         // TODO: node may be set manually
@@ -3743,6 +3848,7 @@ const Utils = Object.freeze({
             // revoke and decrement
 
             r.el?.removeAttribute("data-idx");
+            delete TTime.st.fuse[key];
           }
           grade.major.atlas.delete(key);
           grade.major.other.delete(key);
@@ -3811,6 +3917,7 @@ const Utils = Object.freeze({
           grade.capture.hover = grade.capture.active = grade.capture.focus = null;
         }
 
+        TTime.reset();
         if (grade === Props.grade) Props.grade = null;
 
         Precept.simhash.oMutate?.disconnect();

@@ -188,7 +188,7 @@
       signal.addEventListener("abort", () => clearInterval(timer), { once: true });
 
       return {
-        opts: { selector: "main", inPolar: 3, arc: 0.5, delay: 0.25, pointer: true },
+        opts: { selector: "main", inPolar: 3, arc: 0.5, delay: 250, pointer: true },
         onAfterTree() {
           reveal(0);
           timer = setInterval(() => reveal(++step), 10000);

@@ -3,13 +3,11 @@
   <script>
     //_THREE_
     {
-      const { Mod, Utils } = MP;
+      const { Mod, Utils, TTime } = MP;
 
       // 1. flat chain, inner
       let mm = Utils.march("#frames");
       Utils.chain("#frames", { count: mm.root, symbol: mm.slot });
-
-
 
       // Dynamic load (pre add)
       const dynamic = document.querySelector("#dynamic");
@@ -29,6 +27,7 @@
 
         mm = Utils.march("#dynamic");
         Utils.chain("." + uid, { count: mm.root + 2, symbol: Object3D });
+       
       }
 
       return {
@@ -37,12 +36,10 @@
           if (signal.aborted || !g || !element) return;
           await Mod.view.add(element, { grade: g });
 
-
-      // 2. deep chain, outer
-      mm = Utils.march("#thread");
-      const deep = Utils.chain("#thread", { count: mm.root, symbol: mm.slot });
-      await Mod.view.add(deep, { grade: g });
-
+          // 2. deep chain, outer
+          mm = Utils.march("#thread");
+          const deep = Utils.chain("#thread", { count: mm.root, symbol: mm.slot });
+          await Mod.view.add(deep, { grade: g });
         },
         onAfterLoad(rect, obj) {
           if (signal.aborted || rect.el !== Object3D) return;
@@ -429,13 +426,13 @@
         lag = document.createElement("div");
         lag.id = "lag";
         lag.classList.add("mp-allow");
-        lag.innerHTML = "<span id='step'>&target;</span>";
+        lag.innerHTML = "mip<span id='step'>&target;</span>map<br />generate particle";
         loop.appendChild(lag);
       }
 
       const timers = new Set();
       const chains = 6;
-      let steps = 4;
+      let steps = 5;
 
       function clearTimers() {
         timers.forEach((id) => {
@@ -449,44 +446,45 @@
       function go() {
         if (signal.aborted || !grade) return;
         clearTimers();
-        steps = 4;
+        steps = 5;
 
-        const intervalId = setInterval(() => {
-          if (signal.aborted) return clearTimers();
-          if (--steps < 0) {
-            clearTimers();
-            const stepEl = lag.querySelector("#step");
-            if (stepEl) stepEl.innerText = "⌖";
-            return;
-          }
-          const stepEl = lag.querySelector("#step");
-          if (stepEl) stepEl.innerText = steps;
+        const ms = chains * 1000;
+        const intervalId = setInterval(
+          (ms) => {
+            lag.querySelector("#step").innerText = steps || "⌖";
+            if (signal.aborted || steps <= 0) return clearTimers();
 
-          const mm = Utils.march("#loop").slot;
-          for (let i = 0; i < chains; i++) {
-            const chain = Utils.chain("#lag", {
-              count: Props.opt.depth - mm - 1,
-              symbol: [steps, i].join("_"),
-            });
-            if (!chain) continue;
+            const mm = Utils.march("#loop").slot;
+            for (let i = chains - 1; i >= 0; i--) {
+              const chain = Utils.chain("#lag", {
+                count: Props.opt.depth - mm - 1,
+                symbol: [steps, i + 1].join("_"),
+              });
+              if (!chain) continue;
 
-            chain.style.rotate = (i / chains) * 360 + "deg";
+              chain.style.rotate = -180 - (i / chains) * (360 - 360 / chains) + "deg";
 
-            Mod.view.add(chain, { grade }).then(() => {
-              if (signal.aborted) return;
-              const timeoutId = setTimeout(
-                () => {
-                  timers.delete(timeoutId);
-                  if (signal.aborted) return;
-                  chain.querySelectorAll("[data-idx], mp").forEach((el) => el.remove());
-                  chain.remove();
-                },
-                (4000 - 1000) * (1 - i / chains) + 250,
-              );
-              timers.add(timeoutId);
-            });
-          }
-        }, 4000);
+              Mod.view.add(chain, { grade }).then(() => {
+                if (signal.aborted) return;
+                const timeoutId = setTimeout(
+                  (ms) => {
+                    timers.delete(timeoutId);
+                    if (signal.aborted) return;
+                    chain.querySelectorAll("[data-idx], mp").forEach((el) => el.remove());
+                    chain.remove();
+                  },
+                  (ms - 1000) * (1 - i / chains) + 250,
+                  ms,
+                );
+                timers.add(timeoutId);
+              });
+            }
+
+            steps--;
+          },
+          ms,
+          ms,
+        );
 
         timers.add(intervalId);
       }

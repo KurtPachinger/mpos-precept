@@ -115,7 +115,7 @@ const BLOOM = Object.freeze({
 //
 
     // Phase: cascade (of events/effects) will push_back (from capture/bubble)
-    const b = BLOOM.decay(rect, !time.st.flush.fuse);
+    const b = BLOOM.decay(rect, !time.st.fuse.flush);
 
     let { ux } = rect;
     dirtyIn = dirtyBroad || !!(ux.u.has("phase") || rect.frame === -1); // local
@@ -143,7 +143,7 @@ const BLOOM = Object.freeze({
     if (!wasPolar && inPolar) ux.o++;
     dirtyOut = ux.o || ux.u.size; // || time.st.pingpong
 
-    //console.log(dirtyBroad, dirtyOut, !time.st.flush.fuse);
+    //console.log(dirtyBroad, dirtyOut, !time.st.fuse.flush);
 
     // Enqueue, iterate children (phase capture)
     if (dirtyIn || dirtyOut || inPolar) {
@@ -158,7 +158,7 @@ const BLOOM = Object.freeze({
         // anonymous child =>
 
         const push_back = grade.rects.get(node_capt.push_back);
-        const energyOk = time.quality > 0.33 && Boolean(time.st.flush.fuse);
+        const energyOk = time.quality > 0.33 && Boolean(time.st.fuse.flush);
         push_back.ux.u.add("phase");
         BLOOM.infect(push_back, energyOk);
         break;

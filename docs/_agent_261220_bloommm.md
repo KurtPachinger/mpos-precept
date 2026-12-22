@@ -44,7 +44,7 @@ Please double-check me here before I proceed.
 
 That's another perceptible performance stage. I can see the mipmaps are much cleaner. They don't have holes in the slots, or weird scale assignments. Also, not the atlas>self roots are drawing their isolated backgrounds appropriately now (some have been in a broken state for some time)! Counterintuitively, I could NOT tell you if mmFull IS working, because it ISN'T triggering because it's NOT broken anymore.
 
-The "another perceptible performance stage" is tangible in the FPS and resultingly the balance of mipmap quality > atlas/transform. I have NEVER had it spin up to 80FPS and hold steady, so I had to check my eyes for about 10 minutes. It's super smooth on geometry -- exactly as we've taken care to calibrate it. BUT! You can tell it's TEXTURE-STARVED now at this higher cycle. The atlas toSvg actually updates LESS frequently due to the "uphill headwind" of diminishing returns (we began a 60fps tex cap somewhere in TTime) -- it now syncs at the 1second !flush.fuse. UX is silky smooth, but the ~16-queue-and-roundrobin-punt is basically not even qualifying 1 draw ever. If I lower to 15FPS it starts to catch a "lock"... so maybe to rebalance textures we need to adjust TTime.quality or pingpong/subsub, etc. You can just tell it's spun up to a higher FPS cadence. It would be LUCKY if we could just bump the atlas queue slice from ~16 but I don't even know if you would bump it UP or DOWN. SO it must be the tex cap and pingpong band limit.
+The "another perceptible performance stage" is tangible in the FPS and resultingly the balance of mipmap quality > atlas/transform. I have NEVER had it spin up to 80FPS and hold steady, so I had to check my eyes for about 10 minutes. It's super smooth on geometry -- exactly as we've taken care to calibrate it. BUT! You can tell it's TEXTURE-STARVED now at this higher cycle. The atlas toSvg actually updates LESS frequently due to the "uphill headwind" of diminishing returns (we began a 60fps tex cap somewhere in TTime) -- it now syncs at the 1second !fuse.flush. UX is silky smooth, but the ~16-queue-and-roundrobin-punt is basically not even qualifying 1 draw ever. If I lower to 15FPS it starts to catch a "lock"... so maybe to rebalance textures we need to adjust TTime.quality or pingpong/subsub, etc. You can just tell it's spun up to a higher FPS cadence. It would be LUCKY if we could just bump the atlas queue slice from ~16 but I don't even know if you would bump it UP or DOWN. SO it must be the tex cap and pingpong band limit.
 
 Back to the original point :) It drew atlas consistently in terms of compacted indexes and colors, in the right slot with no immediate errors. It did have a few outliers where the boxes were rapidly rotating, and so the frame caught them with a width/height mismatch on some intermediate GC microstutter... which only resulted in 1-2 "extra double" atlas cell draws which could have been from shared cache key.
 
@@ -54,7 +54,7 @@ As I was watching cells, I was thinking, "hm, maybe it will RECLAIM the REVOKED 
 
 ## 09
 
-Texture updates aren't completely stalled out. They seem to be a bit "clumpy" -- a little faster than the 1second flush.fuse, but not an even cadence or much over 1.5 per second in the round-robin way. Like a round-robin had 1.5 robins to go around. Geometry is still blazing, and no errors or skips.
+Texture updates aren't completely stalled out. They seem to be a bit "clumpy" -- a little faster than the 1second fuse.flush, but not an even cadence or much over 1.5 per second in the round-robin way. Like a round-robin had 1.5 robins to go around. Geometry is still blazing, and no errors or skips.
 
 It's been part of the architecture for it to "find a balance" between downsampling and quality averages. Maybe another tweak to the existing levels will correct the throughput.
 
@@ -114,7 +114,7 @@ Layer Type Responsibility Canonical Members
 Rect.state Lifecycle bitmask (uint8) Structural pipeline lifecycle only (never per-frame diff state) ST_KEYED, ST_CELL, ST_PAINTED, ST_DIRTY, ST_REVOKED, ST_REQUEUE
 rect.ux.u Value Set<string> Rich semantic diff channels carrying what changed ("matrix", "tween", "phase", "scroll", "box90", "fovea") Populated by Utils.diffs & Mod.set.css; never deleted while hasTween is active
 Bloom.mask / code Frame-ephemeral bitmask + enum Frame-local traversal/skip optimization (F_WAVE, F_PUSH, F_XFORM, F_CSS -> NONE, GREEN, RED, BROWN) Decays cleanly at rate() entry; Bloom.gate() is the sole authority for skipCss / skipXform
-TTime.st Sealed clock struct Single source of truth for cadence (gate, subsub, pingpong, flush.fuse) Consumers read TTime.st.\*; no local const gate re-derivations in rate() or atlas()
+TTime.st Sealed clock struct Single source of truth for cadence (gate, subsub, pingpong, fuse.flush) Consumers read TTime.st.\*; no local const gate re-derivations in rate() or atlas()
 
 ## 16
 
@@ -140,9 +140,9 @@ Note: I am going to back up, and apply this patch. Hopefully our near-horizon go
 
 ## 18
 
-  [TRACE 1s] syncs=21 atlasCalls=21 svgDispatches=88 delay=16.7 q=0.267
+[TRACE 1s] syncs=21 atlasCalls=21 svgDispatches=88 delay=16.7 q=0.267
 
-- inPolar/inFovea texture throttle: historically, Elements in viewport bleed refresh on the reduced cadence of !flush.fuse. Now they update at standard delay/FPS -- and even with a visually faster/priority (!) than an identical Element tweening inside the boundary.
+- inPolar/inFovea texture throttle: historically, Elements in viewport bleed refresh on the reduced cadence of !fuse.flush. Now they update at standard delay/FPS -- and even with a visually faster/priority (!) than an identical Element tweening inside the boundary.
 - liveness: the UX/latency is perceptibly better than earlier (and free of stale/artifacts). Still there is some practical imbalance versus earlier where UX drag or animation tween were smoother (the Fovea throttle was in effect, or type prioritization, or better queue sorting... TTime?!)
 
 ## 19
@@ -155,8 +155,8 @@ it actually doesn't seem any different! :(
 
 I feel like that is 98% of the way to complete success (framerate is ~60FPS+ with silky smooth low-latency UX), with two caveats:
 
-- phase is now "sticky" sometimes, like a :hover is not unset (remember, we have experimented with provenance via prevPhase, prevTween, flush.fuse and BLOOM infect, and stateful flags...)
-- 1 out of 2 push_back animations is NOT animating at FPS or !flush.fuse. The other animations (push_back and a continuous direct keyframe) run with VERY GOOD round-robin queue priority... and I can tell when I mouseover/phase the large animation it bumps priority to enqueue faster (also proving there is some frame budget headroom to play with).
+- phase is now "sticky" sometimes, like a :hover is not unset (remember, we have experimented with provenance via prevPhase, prevTween, fuse.flush and BLOOM infect, and stateful flags...)
+- 1 out of 2 push_back animations is NOT animating at FPS or !fuse.flush. The other animations (push_back and a continuous direct keyframe) run with VERY GOOD round-robin queue priority... and I can tell when I mouseover/phase the large animation it bumps priority to enqueue faster (also proving there is some frame budget headroom to play with).
 
 ## 21
 
@@ -179,7 +179,7 @@ Promise { <state>: "pending" }
 1. it is highly probably the BLOOM will require some ttl energy, or the other ST\_ flags I proposed for Corrupt/Mature cadence. It is still a discretionary modulation of unit:range for sentry:slice to downgrade the desired quality draw because quality can't be assured. The trifecta is imortant to get right, so we need some states and tests, as opposed to naive curation.
 
 - the candidates.sort() and MAX_IN_FLIGHT is priority #1 now! The recent round-robin and sort may have 50% or more unlocked potential!
-- generally we are more concerned with minor types poster/atlas but we do not seek to enforce exclusivity -- so perhaps self/child are relegated to background wave/sweeps of flush.fuse or BLOOM.infect or passive diffs.
+- generally we are more concerned with minor types poster/atlas but we do not seek to enforce exclusivity -- so perhaps self/child are relegated to background wave/sweeps of fuse.flush or BLOOM.infect or passive diffs.
 
 2. Restore Immediate Layour Propagation: remember, we never hard-code magic numbers or un-registered tests, especially in unexpected parallel locations. We are trying to identify and compose within the architecture as much as possible and DRY, so testing a wall of nameless compound expressions (|| ||= && !!) doesn't prevent development. For the record, we prefer sweeps like push_back, BLOOM > css propogation... and allowing some minor fluctuation is normal. We will never printScreen (there was 1 error)
 
@@ -187,11 +187,12 @@ Canonical Taxonomy Design (DRY, Zero Ad-Hoc Conditions)
 
 Instead of scattered compound checks across Mod.step.rate, Mod.set.css, and Mod.step.atlas, each module owns one crisp, self-contained qualifier method:
 
-Module Single Responsibility Canonical Qualifier Method
-Rect Structural atlas lifecycle & domain classification Rect.ST\_\* bitmask + rect.isComposite() / rect.inFovea()
-Bloom Frame-ephemeral wave, energy/TTL infection, & skip gates Bloom.shouldWake(rect, grade, fuseOpen, boundaryCrossed, phase, entry) & Bloom.infect(parent, energyOk)
-TTime Cadence, quality budget, & MAX_IN_FLIGHT slice sizing TTime.st (gate, subsub, pingpong, flush.fuse) + TTime.sliceBudget()
-Mod.step.atlas Priority ranking (candidates.sort) & round-robin fairness rect.atlasPriority(grade) + ST_REQUEUE FIFO drain
+| Module         | Single Responsibility                    | Canonical Qualifier                              | Method                                                                                                  |
+| :------------- | :--------------------------------------- | :----------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| Rect           | Structural atlas                         | lifecycle & domain classification                | Rect.ST\_\* bitmask + rect.isComposite() / rect.inFovea()                                               |
+| Bloom          | Frame-ephemeral                          | wave, energy/TTL infection, & skip gates         | Bloom.shouldWake(rect, grade, fuseOpen, boundaryCrossed, phase, entry) & Bloom.infect(parent, energyOk) |
+| TTime          | Cadence, quality budget, & MAX_IN_FLIGHT | slice sizing                                     | TTime.st (gate, subsub, pingpong, fuse.flush) + TTime.sliceBudget()                                     |
+| Mod.step.atlas | Priority                                 | ranking (candidates.sort) & round-robin fairness | rect.atlasPriority(grade) + ST_REQUEUE FIFO drain                                                       |
 
 ## 23
 
@@ -246,7 +247,7 @@ Response:
 
 1. I thought we had a limited type guard on rect.uv, and a root/self type filter/reducer on toSvg!
 2. oh... yeah there are numerous competing conditions since BLOOM feature is designed to preempt a native effect cycle.
-3. yeah, i don't want to repeat the backstory, but push_back refreshes a list infrequently (flush.fuse) but the results are used at standard rate/gate/fps until it is invalidated. That is in concert with any other valid/invalid keys such as phase/BLOOM. Part of the push_back is because -- like BLOOM -- we are preempting native effect cycles (terminate on p, dont draw outside inPolar). We DO want to undo the optimization of "terminate on p" if the children are dirty. We DO want to undo the optimization of "dont draw outside inPolar" if the transform offset or infection require a hierarchical priority override.
+3. yeah, i don't want to repeat the backstory, but push_back refreshes a list infrequently (fuse.flush) but the results are used at standard rate/gate/fps until it is invalidated. That is in concert with any other valid/invalid keys such as phase/BLOOM. Part of the push_back is because -- like BLOOM -- we are preempting native effect cycles (terminate on p, dont draw outside inPolar). We DO want to undo the optimization of "terminate on p" if the children are dirty. We DO want to undo the optimization of "dont draw outside inPolar" if the transform offset or infection require a hierarchical priority override.
 
 2-Part Fix:
 
@@ -256,7 +257,7 @@ Response:
 This patch is much much better! I actually had to spend 15 minutes testing before I found any bugs (screenshots atached):
 
 - Mod_view_add: this is NOT a bug, but a supplement to our ongoing Primary Goal. See the many InstancedMesh, compact atlas with no extra cells. It is amazing how LITTLE space is actually needed, now that we have gone through all this effort.
-- phase_stale: figure shows a "stuck" :hover/phase when my pointer crossed the container very quickly. Some the frame may have been busy or voided the event... BUT whatever the case, I THINK !flush.fuse/differs wave is SUPPOSED to enqueue these, if not prioritize? All day at the slower rate (which we fixed), these "prevPhase" have been a little sticky, but eventually ALWAYS resolved by the provenance cycles.
+- phase_stale: figure shows a "stuck" :hover/phase when my pointer crossed the container very quickly. Some the frame may have been busy or voided the event... BUT whatever the case, I THINK !fuse.flush/differs wave is SUPPOSED to enqueue these, if not prioritize? All day at the slower rate (which we fixed), these "prevPhase" have been a little sticky, but eventually ALWAYS resolved by the provenance cycles.
 - push_back: I found a new example, which is interesting because it (1) doesn't seem related to inPolar/inFovea (2) behaves borderline desirable lossiness when it (3) crosses the paint threshold when it scales up from UX click -- and stops painting animation again when its pulse animation gets back to 0% keyframe (see DOM inspector) (4) is indirectly related to the xml_suite.html i've been using with passive/cascaded animations.
 
 Results:
