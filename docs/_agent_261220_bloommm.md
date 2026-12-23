@@ -272,3 +272,92 @@ Promise { <state>: "pending" }
 [TRACE 1s] syncs=0 atlasCalls=0 svgDispatches=0 delay=8.3 q=0.597
 
 ## 26
+
+---
+
+## 27
+
+Hm, I thought all the checks were a little different. I have a feeling some 1-off will make the method not 100% reusable.
+
+- technically poster/native are only different because i 1-offed native for enforced paint responsed (paint every frame on form/animated). I think "native" has become ingrained as a growing pain (like i had scroll/trim/move in event handler forever because once upon a time i needed them, and never found it important to go undo it). Now instead of native there is ux.o and ux.u ... so i don't "opt-in" for native... even precept.CORS is a spinoff of poster>native because i realized native doesn't support iframe or some video. I mean... ORIGINALLY ORIGINALLY I thought native was going to be CSS3D, but i realized you can't do stereo with that because it would be duplicated ANOTHER time, and the syncronization would be stupid... plus nobody can work in CSS3d. so you lose all the free access. not to mention balancing other.
+
+## 28
+
+well i mean... every child is a self. it's just a byproduct of depth terminating or not. they may as well be the same cyan box, but for semantic reasons i don't clean up. i still see some empty spaces in the rects i think, it's just not important. But if you want to audit and streamline major/minor, fine. But self DOES get a background paint sometimes when child doesnt. Yet I do see some unnecessary boxes... they don't hurt anything and you cant really tell -- they may even be useful for raycaster and event synthesis dummies -- but they exist both ways.
+
+I just mean, Structural IS self/child. composite IS poster aka native
+
+## 29
+
+Next Horizon:
+
+1. Yes, let's focus on cadence and load-balance. The architecture NEEDS to defend itself with rational thresholds: specific progressive guards, real physical rate caps, and sliding material:geometry ratio\*quality). This improves power/headroom for effects or physics simulations. One fundamental strength of unbounded execution is, when you "overclock" to 240-480fps, you "see" the breakpoints like a loose bolt... and can fix the sync branch harmonics. We can solve the few output/display quirks in the meantime.
+
+## 30
+
+1. Note: early matrix accuracy/hedging gates SLASH workloads, and APEX performance was in a ~1px range, or 4-8 decimal places of accuracy. Rotating rectangles also benefit from the (temporal bias) accuracy extension of a divisor operator.
+1. Yes, this has known limitations (square rotated 90-degrees, or scale2d 200% \* scale3d 50%), but can be EXTREMELY impactful early on (99.99% time). Matrix diffs at position 0 in a hot/live loop resolve fundamental unit issues (orphans/inline, ~void/jitter). Perhaps I made a copy/paste error in development transcription of rect.bounds? My comment suggests matrix check in diffs be early/always {auto/opt-out} -- but more granularity may be required.
+1. Good idea
+
+Outcome: This fixed the box, and had noticable impact (I think). This is actually how Bloom was intended, as a "changed" metric, so we can "see" the "energy". FWIW, a standard fovea averaged 100fps and the full page averaged 30fps. Interestingly, 30fps felt more like 60fps because toSvg rendered more in sync with the DOM without latency or stepping.
+
+2. Note: one abstract defense for sub-sampling (a kernel/window) is applications of AI (convolution layers) or physics simulation (world-step collisions). I do not profess to offer that, but this is the analogue/consumer for ANY "future" ability thereof. In that regard, the mipmap/filter and pingpong/subsub are primed for gradiated capabilities. For example, above 240fps is a 3x3 feature detector useful (or necessary)?
+1. so subsub is no longer useful (see above)?
+
+## 31
+
+Backburner: Sticky texture still sticky.
+
+1. Scene graph (ViewModel):
+   Essentially we're classifying what's "already there". But as we learned with BLOOM, the intrinsic "value" is different at every stage: BIG ~= quality, but shouldn't block a queue, and may be downgraded/mutated by render time, or expediate its own degradation. I guess the term is quantitative easing of parametric contracts. But in terms of augmented proxy, we have to prepare for the reality that one 1x1 beacon could represent a O(n^n) scene.
+
+In terms of foveated, which isn't always rectilinear or flat, I can only think of how batch/alphaHash uses deterministic blue noise to do what sorting alpha depth by 2d z could not(?) with strict "2-tap 1-shot" passes. Furthermore, if Bloom ttl assumes a >1 frame energy, we will "fold that in". The prevailing assumption here is that the user has NO TIME for MANUAL LABELLING. You could even look at frame ticks (presumably subsub) of +0.001 from set.css and moderate by targets of that UX overage.
+
+Since the beginning, the decoupled event/render loop mean hovering boosts frameloop priority (:focus...) BUT it's progressive/deferred so fuse.flush and pingpong diffuse it. Calculating 1000x1000 weights at 240fps may be counterproductive on the smallest differ flush. With a shared CPU, a slow scene slows down the DOM and vice-versa (you do not trail because you are both hobbled)!
+
+KEY POINT: Use elastic sorts, within reason. Don't let the harmonics of filters overshadow the core cadence bindings.
+
+2. Audit MAX_IN_FLIGHT
+3. If f(r)ust(r)um culling were enabled, a close-up could require less CPU, since we don't have infinite generative detail.
+4. and 3. Possibly a magic number, or over-engineering. Just consider we are using 12.5% of the canvas TOTAL now, so 50% etc [breakpoints] and mmFull are all waiting to thrash the scene graph. I can't justify a per-frame formula comparing 25% of the cells count as a practical benefit, when we're hitting 90+fps -- instead of some other EFFECTIVE METRIC that it's hypervisory bloat.
+5. this is something important, but we don't want everything outside the fovea to be stale (i.e. the hitbox uses fuse.flush to infrequently/coarsely transform). We kind of want a subset of queue/Composite(not structural)&&>inFovea. But you know, it may not work or be worth it to maintain ever-expanding "minutia ad hominim ex corporaleus enumorum memorandum ephemera"?
+
+The Verdict: the textures are all black, and the altas is empty
+
+## 32
+
+I didn't know you were going to run at 60fps no matter what?! That is the fix? Maybe you can't calculate at 500ms or 15fps, but I thought you could? Can you not step forward at a specified rate? I wouldnt want to set 250ms and have the world run at 60fps?? You've just avoiding the renderloop delay/fps. I know that solves the physics world being idempotent because you're just hard-coding it.
+
+So some things run at 125ms if i set them, but other things just update way more frequently? what if i want to use less CPU or update less frequently?
+
+## 33
+
+Explain again? Sorry, it's been a long day, so let's keep this discussion high-level with the intent to apply a holistic Bloom-friendly subloop at this critical phase pre-traveral. We can apply focused, general, informed code to sweep here at bubble/capture. But remember:
+
+- rate walks top-down
+- [data-idx] we "care most about" is atlas poster/native (i forget the bitmasks)
+  - here we push_select and push_back child>children (and self?) IF they QUALIFY. I used diffs==tween as a feature test, but that smoke-test is partial qualification, not 100% feature coverage. It CAN BE also diffs==matrix/cached, but in the echo chamber of qualified/anonymous traversal we want TARGETED CONTROL at the branch of the subloop. Tweens was SYMBOLIC that animations could be defined on child or ancestor beyond immediate parent (not to mention script?).
+  - These are PROBABLY not a [data-idx] because that's not how it works when you terminate on atlas poster/native at depth. But we didn't gate out self/child, because that potentially has valuable information (prop/value, infection state)... we just don't really care about them. I had self/child gated out until a week ago when I simplified the waterfall, because they're just structural or (ideally) semantic. I mean if we're devising a good push_select and push_back, we want it general/enough and specific/enough.
+- NOW IF we run css on children, it SHOULD be gated once per frame, even if we have some broad selector (we SHOULD cache the hits/props... which is child/push_back). So if we get in some ~"dependency loop" or ~"temporal dead zone" it shouldn't truly matter because we're running CSS so early to try to pre-prune. Bloom is a highly ambitious and very probable sentry or hypervisor with a little memory and a little spread... a "bloom". Now it gives a fast-track to css with rect.bloom and THEY run the bubble phase to traverse ancestors and accumulate css/transforms. It's kind of a quick button hook, or mild deflection... "phase".
+- so i'm sorry i just used "tween" but i'm not ripping the whole css loop out 3x and reinserting it before, this is an opportunistic and prospective "BLOOM". It can run tween and matrix... and then css... or NONE. I think Bloom is a highly PROBABLE but definitely NO type of pass...?
+- my confusion is why you removed rect_capt testing because IF we're in a self/child EARLY EARLY HIGH HIGH up in the parent container... we ARE testing KNOWN GRADED rects EARLY and POTENTIALLY PREEMPTING at the MOST VALUABLE TIME.... BUT PROBABLY we REALLY in ACTUAL USER FLOWS are MORE CONCERNED with a RECT which has NO CONCEPT of its children having animations playing because it TERMINATED by type or depth. We want that, to make a composite of a complex node, or sometimes it's more efficient to draw 100 nodes, and then you update a tiny sibling.
+
+You got rid of the rect_capt (terminated parent) tween check entirely. I think we DO want or NEED to if/else the graded rect[data-idx] versus anonymous child nodes and push_back to parent? We can do more thorough test, and it will probably only help not hurt, since there are checks against duplicate css on frame. Thoughts?
+
+## 34
+
+This looks good! I can't wait to try it :)
+
+- I'm wondering if tween should do a better check if it's actually ANIMATING. And pre/post can test the values if it actually CHANGED. Diffs can be misleading like that, like it's "feature support" if there IS a rect or IS a bounding box... but I think I shifted the emphasis on tweens to assuming diffs/tween IS ACTIVE (even more confusing, I use "tween" in the sense not only of animation keyframes but also transitions). :-) but you're doing the same thing with ad-hoc inline tests of animationName and :hover, etc... it just gets you a little further.
+
+Let's see...
+
+## 35
+
+yeah, that's the overlap we need to test. I was a little liberal with my classes but it was down from the 300+ core. And btw, it actually feels noticable SLOWER in the past 2 rounds. I'm wondering if infecting with css is actually beneficial? That IS the point right? We infect... with FLAGS... and it propagates... and may be a "little" inaccurate, but there's no other way we COULD "run css 200x a second"... it's SO FAST! it skips the hard work... do we WANT to RUN CSS 1ce or do we WANT to RUN CSS 400x and have superior subsub qualitative diagnostic flags applied in a microsecond? I... I am cooperating but it is NOT as fast as it was some while back. Maybe "more accurate" but we can be inaccurate 2x as much but 10x faster?! So.
+
+## 36
+
+I applied the "append" :-/ It's those kind of semantics that become a trial-by-fire. All day we were hunting subsub/gate overclocking (because we changed step.sync to define gate), and the culprit was that "gate" wasn't "gate" -- so subsub didn't get rendered in the render gate. I know it becomes "difficult" when you're getting "help" to transition to a new namespace/taxonomy. You're sitting there assuming a gate is a "gate" because if it isn't... is a tick a tick? Is a matrix a matrix?
+
+##

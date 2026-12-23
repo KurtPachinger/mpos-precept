@@ -1,6 +1,6 @@
 <section id="trifecta-grid" class="mp-allow" style="display: flex; flex-wrap: wrap; gap: 8px; font: 10px/1.2 monospace; color: #cbd5e1">
   <div style="width: 100%; display: flex; justify-content: space-between; padding: 4px 8px; background: #0b1220; border: 1px solid #334155">
-    <strong style="color: #34d399">TRIFECTA TEST MATRIX: [ 1 CONTROL || 5 PATTERNS ]</strong>
+    <strong style="color: #34d399">TRIFECTA TEST MATRIX: [ 1 CONTROL || 7 PATTERNS ]</strong>
     <span id="tg-hud" style="color: #fbbf24">BOOTING</span>
   </div>
 
@@ -10,6 +10,8 @@
   <article id="pat-square" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f59e0b"></article>
   <article id="pat-invert" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #a855f7"></article>
   <article id="pat-storm" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f43f5e"></article>
+  <article id="pat-churn" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #14b8a6"></article>
+  <article id="pat-deep" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #eab308"></article>
 
   <template>
     <script>
@@ -19,10 +21,14 @@
 
       let timer = 0;
       let running = false;
+      const churnNodes = new Set();
+
       const stop = () => {
         running = false;
         clearTimeout(timer);
         timer = 0;
+        for (const el of churnNodes) el.remove();
+        churnNodes.clear();
       };
       signal.addEventListener("abort", stop, { once: true });
 
@@ -64,8 +70,8 @@
             const isLeaf = d === depth - 1;
             const cc = document.createElement("div");
             cc.className = `rig-cc ${isLeaf ? "mp-poster" : "mp-allow"}`;
-            const w = Math.max(12, cellW - 12 - d * 5);
-            const h = Math.max(10, cellH - 14 - d * 4);
+            const w = Math.max(10, cellW - 12 - d * 4);
+            const h = Math.max(8, cellH - 14 - d * 3);
             cc.style.cssText = `position:absolute;left:3px;top:3px;width:${w}px;height:${h}px;background:${isLeaf ? col : "rgba(15,23,42,0.45)"};border:1px solid ${col};transform-origin:center center;`;
 
             if (isLeaf) {
@@ -101,16 +107,19 @@
           const hSquare = grid.querySelector("#pat-square");
           const hInvert = grid.querySelector("#pat-invert");
           const hStorm = grid.querySelector("#pat-storm");
+          const hChurn = grid.querySelector("#pat-churn");
+          const hDeep = grid.querySelector("#pat-deep");
 
-          // 1 Control + 5 Reusable Pattern Modules (8 chains * 5 levels = 40 rects each => 240 total)
           createRig(hCtrl, { label: "P0: CONTROL (REST)", accent: "#94a3b8", seed: 101, palette: ["#334155", "#475569"] });
           const rStair = createRig(hStair, { label: "P1: STAIRCASE {P,R}", accent: "#34d399", seed: 202, palette: ["#0f766e", "#059669", "#10b981"] });
           const rScale = createRig(hScale, { label: "P2: SCALE PULSE + 2x*.5", accent: "#38bdf8", seed: 303, palette: ["#0369a1", "#0284c7", "#0ea5e9"] });
           const rSquare = createRig(hSquare, { label: "P3: SQUARE WAVE {VIS,BG}", accent: "#f59e0b", seed: 404, palette: ["#b45309", "#d97706", "#f59e0b"] });
           const rInvert = createRig(hInvert, { label: "P4: INVERT & DUE UNSET", accent: "#a855f7", seed: 505, palette: ["#6b21a8", "#7e22ce", "#9333ea"] });
           const rStorm = createRig(hStorm, { label: "P5: FULL STORM MIX", accent: "#f43f5e", seed: 606, palette: ["#9f1239", "#be123c", "#e11d48"] });
+          const rChurn = createRig(hChurn, { label: "P6: SPAWN / REVOKE CHURN", accent: "#14b8a6", seed: 707, cols: 4, rows: 1, depth: 3, palette: ["#0d9488", "#0f766e"] });
+          const rDeep = createRig(hDeep, { label: "P7: 8-DEPTH PARALLAX", accent: "#eab308", seed: 808, cols: 3, rows: 2, depth: 8, palette: ["#854d0e", "#a16207", "#ca8a04"] });
 
-          for (const h of [hCtrl, hStair, hScale, hSquare, hInvert, hStorm]) {
+          for (const h of [hCtrl, hStair, hScale, hSquare, hInvert, hStorm, hChurn, hDeep]) {
             Mod.view.add(h, { grade });
           }
 
@@ -155,17 +164,17 @@
               ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 28).toFixed(1)}deg)`;
             }
 
-            // P2: Visible Scale Pulse (0.5x <-> 1.65x) + Cancelling 200% * 50% Pair on Inner Nodes
+            // P2: Visible Scale Pulse (0.5x <-> 1.60x) + Cancelling 200% * 50% Pair
             for (let i = 0; i < rScale.length; i++) {
               const ch = rScale[i];
               const ph = tick * 0.28 * curW.rate + i * 0.65;
-              const sOuter = +(1.05 + Math.sin(ph) * 0.55).toFixed(3); // 0.50 .. 1.60 clearly visible!
+              const sOuter = +(1.05 + Math.sin(ph) * 0.55).toFixed(3);
               ch.nodes[0].style.transform = `rotate(${ch.baseAngle.toFixed(1)}deg) scale(${sOuter})`;
               ch.nodes[1].style.transform = "scale(2)";
               ch.nodes[2].style.transform = "scale(0.5)";
             }
 
-            // P3: Square Wave {visibility, backgroundColor} + Un-indexed Descendant BROWN Infection
+            // P3: Square Wave {visibility, backgroundColor} + BROWN Descendant Infection
             for (let i = 0; i < rSquare.length; i++) {
               const ch = rSquare[i];
               const on = (i + (sq ? 0 : 1)) % 2 === 0;
@@ -192,8 +201,7 @@
                 }
               }
             }
-
-            // P5: Full Combined Storm (Position + Rotation + Scale + Square Color)
+            // P5: Full Combined Storm
             for (let i = 0; i < rStorm.length; i++) {
               const ch = rStorm[i];
               const ph = tick * 0.32 * curW.rate + ch.phase0;
@@ -202,10 +210,34 @@
               ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 40).toFixed(1)}deg) scale(${sc})`;
               ch.nodes[4].style.backgroundColor = sq && i % 2 === 0 ? "#fbbf24" : ch.col;
             }
-
+            // P6: Dynamic Spawn / Revoke Churn (tests atlas mm.free + simhash pool churn)
+            if (tick % 3 === 0 && churnNodes.size < 16) {
+              const b = document.createElement("span");
+              const bucket = tick % 4;
+              b.className = "mp-poster";
+              b.textContent = `R${bucket}`;
+              b.style.cssText = `position:absolute;left:${12 + (tick % 7) * 28}px;top:${92 + (tick % 3) * 24}px;width:24px;height:18px;background:#0d9488;color:#fff;text-align:center;font-size:9px;`;
+              hChurn.appendChild(b);
+              churnNodes.add(b);
+              Mod.view.add(b, { grade });
+              TTime.due(`churn_${tick}`, 750, {
+                flush: true,
+                fn: () => {
+                  b.remove();
+                  churnNodes.delete(b);
+                },
+              });
+            }
+            // P7: 8-Depth Opposing Parallax Cascade
+            for (let i = 0; i < rDeep.length; i++) {
+              const ch = rDeep[i];
+              const ph = tick * 0.25 * curW.rate + i;
+              const shift = Math.round(Math.sin(ph) * 6);
+              ch.nodes[0].style.transform = `translateX(${shift}px) rotate(${(ch.baseAngle + shift * 2).toFixed(1)}deg)`;
+              ch.nodes[3].style.transform = `translateX(${-shift}px) rotate(${(-shift * 2).toFixed(1)}deg)`;
+            }
             timer = setTimeout(step, curW.stepMs);
           }
-
           step();
         },
         unload: stop,

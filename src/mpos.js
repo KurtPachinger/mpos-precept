@@ -69,7 +69,7 @@ const Precept = Object.seal({
   unset: `.mp-offscreen`,
   // regex match, phase differ
   matrix: Object.seal({ m2d: /matrix\(([^)]+)\)/, m3d: /matrix3d\(([^)]+)\)/ }),
-// In Precept (line ~77 of mpos.js — paint/visual tween properties only; geometry is handled by DF_XFORM):
+  // In Precept (line ~77 of mpos.js — paint/visual tween properties only; geometry is handled by DF_XFORM):
   tween: `align-content,animation,background,background-blend-mode,border,border-radius,box-shadow,color,display,filter,flex,float,font,margin,mask,mix-blend-mode,opacity,padding,position,transition,visibility,z-index`.split(","),
 
   simhash: Object.assign(
@@ -428,15 +428,12 @@ const View = Object.freeze(
       window.addEventListener("scroll", UX.reflow, false);
 
       UX.oIntersect = new IntersectionObserver(
-        (entries, observer) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              observer.unobserve(entry.target);
-              UX.reflow(entry);
-            }
-          });
+        (entries) => {
+          for (let i = 0; i < entries.length; i++) {
+            UX.reflow(entries[i]);
+          }
         },
-        { scrollMargin: "50% 25%", threshold: [0.25, 0.5] },
+        { scrollMargin: "25% 12.5%", threshold: [0, 1] },
       );
 
       UX.oResize = new ResizeObserver(() => UX.reflow({ type: "resize" }));
@@ -571,7 +568,7 @@ const UX = Object.seal({
     }
 
     // In UX.render (around line 1270):
-    if (TTime.st.gate || typeof gate !== "boolean") {
+    if (gate || TTime.st.gate || typeof gate !== "boolean") {
       if (Props.proxy) {
         Props.grade?.group.updateMatrixWorld();
         Props.grade?.foreign?.updateMatrixWorld();
@@ -603,34 +600,36 @@ const UX = Object.seal({
       const queue = grade.major.queue;
 
       function enqueue(pointer) {
-        queue.add(pointer);
+        if (pointer) queue.add(pointer);
         if (queue.size) step.sync(grade, pointer);
 
         if (pointer === "delay" && Props.opt.delay > 0) {
-          UX.reflow({ type: e.type, value: Props.opt.delay });
+          UX.reflow({ type: "delay", value: Props.opt.delay });
         }
-      }
-
-      if (e.isIntersecting) {
-        const pointer = e.target.getAttribute("data-idx");
-        enqueue(pointer);
-        return;
       }
 
       if (e.type === "delay") {
         UX.timers.clear("delay");
         if (e.value === -1) return;
-        if (e.value <= 16.7) {
+        const ms = Math.max(16.67, e.value);
+        if (ms <= 16.7) {
           UX.timers.delay.push(requestAnimationFrame(() => enqueue("delay")));
         } else {
-          UX.timers.delay.push(setTimeout(() => enqueue("delay"), e.value));
+          UX.timers.delay.push(setTimeout(() => enqueue("delay"), ms));
         }
         return;
       }
 
-      // Coalesce scroll/resize via TTime.due + single rAF so trailing resize events never drop
-      // and WebGPU renderer.setSize() always pairs with a same-frame render()
-      reflow.pending[e.type] = true;
+      // Coalesce intersect, scroll, and resize via TTime.due + single rAF
+      if ("isIntersecting" in e) {
+        const pointer = e.target.getAttribute("data-idx");
+        if (pointer) {
+          queue.add(pointer);
+          reflow.pending.intersect = true;
+        }
+      } else {
+        reflow.pending[e.type] = true;
+      }
       TTime.due("reflow", 16.7);
 
       if (!UX.timers.reflow.length) {
@@ -638,7 +637,8 @@ const UX = Object.seal({
           UX.timers.reflow.length = 0;
           if (TTime.due("reflow", 0) || reflow.pending.resize) {
             const wasResize = reflow.pending.resize;
-            reflow.pending.resize = reflow.pending.scroll = false;
+            const wasScroll = reflow.pending.scroll;
+            reflow.pending.resize = reflow.pending.scroll = reflow.pending.intersect = false;
 
             if (wasResize) {
               const { fov, camera, controls, renderer, rendererCSS } = Props;
@@ -665,8 +665,11 @@ const UX = Object.seal({
                 rendererCSS.setSize(fov.width, fov.height);
               }
               enqueue("resize");
-            } else {
+            } else if (wasScroll) {
               enqueue("scroll");
+            } else {
+              // Batched oIntersect entries drain together in a single step.sync
+              step.sync(grade, "intersect");
             }
           } else {
             UX.timers.reflow.push(requestAnimationFrame(flushReflow));
@@ -675,7 +678,7 @@ const UX = Object.seal({
         UX.timers.reflow.push(requestAnimationFrame(flushReflow));
       }
     },
-    { pending: { scroll: false, resize: false } },
+    { pending: { scroll: false, resize: false, intersect: false } },
   ),
 
   /**
@@ -915,7 +918,12 @@ const Mod = {
 
       TTime.reset();
 
-      Mod.step.sync(grade);
+      if ("grade" in opts) {
+        grade.major.queue.add("append");
+        Mod.step.sync(grade, "append");
+      } else {
+        Mod.step.sync(grade);
+      }
 
       if (!("grade" in opts)) {
         queueMicrotask(() => {
@@ -1026,9 +1034,7 @@ const Mod = {
           }
 
           Mod.set.key(grade, rect);
-          if (!(rect.state & Rect.ST_FOVEA)) {
-            UX.oIntersect?.observe(rect.el);
-          }
+          UX.oIntersect?.observe(rect.el);
         }
         return unset;
       }
@@ -1097,8 +1103,7 @@ const Mod = {
               const block = node.matches(Precept.block);
               // Despite reported range, impose upper limit on practical quantity
               const abortEls = grade.elsMin >= 16_384; //|| grade.elsMin > grade.elsMax
-              const abortAtlas = grade.atlas.idxMip >= 2_048; // || grade.idxMip > grade.elsMin
-              if (block || abortEls || abortAtlas) {
+              if (block || abortEls) {
                 console.log("skip", node.nodeName);
                 //rect.el = null
               } else {
@@ -1320,7 +1325,7 @@ const Mod = {
                 const view = Math.max(document.documentElement["client" + orient], window["inner" + orient]);
 
                 // oob debounce zone (2x vertical)
-                margin ||= view / 2;
+                margin ||= view / 4;
                 if (orient === "Width") margin /= 2;
 
                 let scroll;
@@ -1358,7 +1363,7 @@ const Mod = {
      * @param {Boolean} flash shallow propagation
      */
     css: Object.assign(
-      function css(rect, frame, bloom) {
+      function css(rect, frame) {
         const { grade } = Props;
 
         if (frame > rect.frame) {
@@ -1393,7 +1398,7 @@ const Mod = {
           }
           //const hasTween = Utils.diffs("tween", { rect });
           const isAnim = (rCss.flags & Rect.CSS_ANIM) !== 0;
-          const priority = isAnim || rCss.diff & Rect.DF_PHASE || prevPhase || matrix || rDiffs.simhash;
+          const priority = isAnim || rCss.diff & Rect.DF_PHASE || prevPhase || rDiffs.simhash;
           ux.o = priority ? ux.i + 1 : 0;
           if (rCss.style.none && (ux.o || rCss.diff & Rect.DF_PHASE)) {
             rCss.style = window.getComputedStyle(rect.el);
@@ -1541,7 +1546,8 @@ const Mod = {
           let diff = rCss.diff;
           if (rDiffs.simhash) diff |= Rect.DF_HTML;
 
-          if (style && !style.none) {
+          const checkTween = rect.frame < 0 || rDiffs.simhash || (diff & Rect.DF_PHASE) !== 0 || prevPhase || isAnim || entry.hasTween || !TTime.st.fuse.flush;
+          if (checkTween && style && !style.none) {
             const prevVals = entry.tweenVals;
             for (let i = 0; i < tweenProps.length; i++) {
               const val = style[tweenProps[i]];
@@ -1595,13 +1601,9 @@ const Mod = {
             entry.wasPhase = isPhaseNow;
           }
 
-          if (diff & Rect.DF_HTML) ux.o++;
-
-          if (parentRect?.bloom?.mask & Bloom.F_XFORM) {
-            rect.bloom.mask |= Bloom.F_XFORM;
-          }
-
-          if (parentRect && parentRect.css.diff & Rect.DF_XFORM) {
+          // Root container (grade.el) absorbs document scroll-height growth without cascading DF_XFORM to every child
+          const isSubtreeParent = parentRect && parentRect.el !== grade.el;
+          if (isSubtreeParent && parentRect.css.diff & Rect.DF_XFORM) {
             diff |= Rect.DF_XFORM;
           }
 
@@ -1609,13 +1611,15 @@ const Mod = {
           //entry.hasTween = Boolean(hasTween || diff & Rect.DF_TWEEN);
           entry.hasTween = Boolean(isAnim || diff & Rect.DF_TWEEN);
 
-          rDiffs.bound = {
-            box: { width: curB.box.width, height: curB.box.height },
-            left: curB.left,
-            top: curB.top,
-            width: curB.width,
-            height: curB.height,
-          };
+          if (rect.frame < 0 || diff & Rect.DF_XFORM) {
+            rDiffs.bound = {
+              box: { width: curB.box.width, height: curB.box.height },
+              left: curB.left,
+              top: curB.top,
+              width: curB.width,
+              height: curB.height,
+            };
+          }
 
           Bloom.classify(rect);
           if (rect.bloom?.mask & Bloom.F_PUSH) {
@@ -1647,9 +1651,9 @@ const Mod = {
         // example: pingpong (interlace, stretch/offcenter), FOUC (bubble/phase, init/slow)
         // shallow: pre-qualified in step.rate (!matrix, phase/tween or idle), !pending creation
 
-        const hasScroll = Boolean(opts.scroll || Props.grade?.major.queue.has("scroll") || Props.grade?.major.queue.has("resize"));
+        const hasScroll = Boolean(opts.scroll);
         const { skipCss, skipXform } = Bloom.gate(rect, opts.frame, hasScroll);
-        if (!skipCss) Mod.set.css(rect, opts.frame, opt.bloom);
+        if (!skipCss) Mod.set.css(rect, opts.frame);
 
         //
         // TYPE OF MESH FROM ELEMENT
@@ -2082,7 +2086,7 @@ const Mod = {
 
           b.mask |= Bloom.F_WAVE;
           if (!wasFovea && inFovea) ux.o++;
-          Mod.set.css(rect, step.frame, opt.bloom);
+          Mod.set.css(rect, step.frame);
           if (inFovea && rect.major === "atlas" && !(rect.state & Rect.ST_PAINTED)) step.basePaint = true;
 
           if (ux.o || rect.css.diff || boundaryCrossed || rect.frame < 0) {
@@ -2130,7 +2134,7 @@ const Mod = {
                 Mod.set.inPolar(rect_capt);
                 const captEntry = Mod.set.css.scratch?.cache.get(rect_capt);
                 if (rect_capt.state & Rect.ST_FOVEA && Bloom.shouldWake(rect_capt, grade, { fuseOpen, boundaryCrossed: false, phase: false, entry: captEntry })) {
-                  Mod.set.css(rect_capt, step.frame, opt.bloom);
+                  Mod.set.css(rect_capt, step.frame);
                   if (rect_capt.bloom?.code === Bloom.RED || rect_capt.bloom?.code === Bloom.BROWN) {
                     Bloom.infect(rect, TTime.quality > 0.33 && Boolean(TTime.st.fuse.flush));
                   }
@@ -2231,6 +2235,7 @@ const Mod = {
             hit.rects.push(rect);
             Object.assign(uv, hit.uv);
             uv.sharedKey = sKey;
+            uv.lastHash = sKey;
             rect.state |= Rect.ST_CELL | (hit.ready ? Rect.ST_PAINTED : 0);
             if (hit.ready) batchDecoded++;
             continue;
@@ -2321,9 +2326,14 @@ const Mod = {
             batchDecoded++;
             rect.state |= Rect.ST_PAINTED;
             rect.paintFrame = step.frame;
+            const paintedHash = Precept.simhash.key(rect, uv.mip);
+            if (paintedHash) uv.lastHash = paintedHash;
             if (sharedEntry) {
               sharedEntry.ready = true;
-              for (const r of sharedEntry.rects) r.state |= Rect.ST_PAINTED;
+              for (const r of sharedEntry.rects) {
+                r.state |= Rect.ST_PAINTED;
+                if (paintedHash) r.uv.lastHash = paintedHash;
+              }
             }
           } else if (sharedEntry && uv.sharedKey) {
             atlas.shared.delete(uv.sharedKey);
@@ -2576,22 +2586,21 @@ const Mod = {
           if (rate || inPolar) {
             if (uv && uv.w > 0) {
               // rated structure/hierarchy crossed boundary
-              if (rect.state & Rect.ST_PAINTED && inPolar) {
-                x = uv.wX;
-                y = 1 - uv.wY;
-                z = uv.w;
-              } else if (inPolar || grade.inPolar > 3.5) {
-                x = atlas.swatch.x;
-                y = 1 - atlas.swatch.y;
+              if (inPolar) {
+                if (rect.state & Rect.ST_PAINTED) {
+                  x = uv.wX;
+                  y = 1 - uv.wY;
+                  z = uv.w;
+                } else {
+                  x = atlas.swatch.x;
+                  y = 1 - atlas.swatch.y;
+                }
               }
               // NOTE: count2++ here (not atlas.size) to reduce count of instance geometry
               // ...a pain to raycast (by index), but limits geometry to viewport
             }
 
             // update material: if DOM manipulated, may bleed or overdraw
-            //atlas.uvOffset.setXY(i, x || vis, y || vis);
-            //atlas.uvOffset.setZ(i, z || 1);
-
             const nx = x ?? vis;
             const ny = y ?? vis;
             const nz = z ?? 1;
@@ -2625,7 +2634,7 @@ const Mod = {
       }
 
       // rAF frame loop (gated, decoupled, no await)
-      const gate = paint ? false : sync || reflow;
+      const gate = paint ? false : Boolean(sync || reflow || TTime.st.subsub);
       UX.render(gate);
     },
   },
@@ -2694,7 +2703,6 @@ class Grade {
     swatch: { alpha: "rgba( 0, 128, 128, 0.125 )", new: new THREE.Color(), old: new THREE.Color(), x: 0.6, y: 1.0 },
     uv: {},
     uvOffset: {},
-    mmFull: false,
     shared: new Map(),
   };
 
@@ -2774,6 +2782,7 @@ class Grade {
           if (rect.uv?.mip) {
             rect.uv.mip = rect.uv.baseMip || rect.uv.mip;
             rect.uv.w = 0;
+            rect.uv.lastHash = "";
             rect.state &= ~(Rect.ST_CELL | Rect.ST_PAINTED | Rect.ST_DIRTY);
             rect.frame = -1;
           }
@@ -2781,11 +2790,10 @@ class Grade {
 
         this.resetAtlas();
       }
-      atlas.mmFull = !grow;
+
       return true;
     }
 
-    atlas.mmFull = false;
     return false;
   };
 
@@ -2859,7 +2867,7 @@ class Rect {
   static DF_XFORM = Rect.DF_TRANSLATE | Rect.DF_ROTATE | Rect.DF_SCALE | Rect.DF_SIZE;
 
   static makeUV(mip = "") {
-    return { mip, baseMip: mip, w: 0, x: 0, y: 0, wX: 0, wY: 0, slots: null, sharedKey: "" };
+    return { mip, baseMip: mip, w: 0, x: 0, y: 0, wX: 0, wY: 0, sharedKey: "", lastHash: "" };
   }
 
   state = 0;
@@ -2910,13 +2918,14 @@ class Rect {
       return -1;
     }
 
-    const isUnpainted = !(st & Rect.ST_PAINTED);
-    if (!isUnpainted && (!(st & Rect.ST_FOVEA) || !hasDelta)) return -1;
-
     const fuseOpen = !TTime.st.fuse.flush;
-    if (!isUnpainted && !isRequeue && this.lod === 2 && TTime.quality < 0.5 && (this.css.diff & Rect.DF_RASTER) === Rect.DF_TWEEN) {
-      return -1;
+    const isUnpainted = !(st & Rect.ST_PAINTED);
+    let fuseDrift = false;
+    if (!isUnpainted && fuseOpen && !hasDelta && st & Rect.ST_FOVEA) {
+      const curHash = Precept.simhash.key(this, this.uv.mip);
+      fuseDrift = Boolean(curHash && curHash !== this.uv.lastHash);
     }
+    if (!isUnpainted && (!(st & Rect.ST_FOVEA) || (!hasDelta && !fuseDrift))) return -1;
 
     const isComposite = (st & Rect.ST_COMPOSITE) !== 0;
     if (!isUnpainted && !isComposite && !isPhase && !isRequeue && !fuseOpen) return -1;
@@ -3422,43 +3431,38 @@ const Utils = Object.freeze({
    * @returns {(Boolean|Number)} equality or equivalent precision
    */
   eq: function (value, opts = {}) {
-    let equals = true;
-    const epsilon = opts.epsilon ?? 3;
-    function dec(v, eps = epsilon) {
-      // to decimal precision
-      const numeric = typeof v === "number" && !isNaN(v) && isFinite(v);
-      return numeric ? +v.toFixed(eps) : v;
-    }
+    const eps = opts.epsilon ?? 3;
+    const tol = 0.5 * 10 ** -eps;
+    const isNum = (v) => typeof v === "number" && !Number.isNaN(v) && Number.isFinite(v);
 
     if ("diff" in opts) {
       const A = value;
       const B = opts.diff;
 
       if (A === null || B === null || typeof A !== "object" || typeof B !== "object") {
-        // Primitive / scalar comparison (numbers rounded to epsilon)
-        equals = dec(A) === dec(B);
-      } else if (opts.string) {
-        // string === string
-        equals = JSON.stringify(A) === JSON.stringify(B);
-      } else {
-        // keys === keys
-        for (const key in A) {
-          equals = key in B ? dec(A[key]) === dec(B[key]) : false;
-          if (!equals) break;
-        }
+        return isNum(A) && isNum(B) ? Math.abs(A - B) <= tol : A === B;
       }
-    } else if (opts.avg) {
-      // simple moving average
-      const avg = opts.avg;
-      const acc = avg.average + (value - avg.average) / (1 + avg.count);
-      avg.average = acc;
-      avg.count++;
-    } else {
-      // numeric precision
-      equals = dec(value, epsilon);
+      if (opts.string) {
+        return JSON.stringify(A) === JSON.stringify(B);
+      }
+      for (const key in A) {
+        if (!(key in B)) return false;
+        const a = A[key];
+        const b = B[key];
+        const eq = isNum(a) && isNum(b) ? Math.abs(a - b) <= tol : a === b;
+        if (!eq) return false;
+      }
+      return true;
     }
 
-    return equals;
+    if (opts.avg) {
+      const avg = opts.avg;
+      avg.average += (value - avg.average) / (1 + avg.count);
+      avg.count++;
+      return true;
+    }
+
+    return isNum(value) ? Math.round(value * 10 ** eps) / 10 ** eps : value;
   },
 
   /**
@@ -3889,11 +3893,14 @@ const Utils = Object.freeze({
                 if (nodeAtlas.value) nodeAtlas.value.needsUpdate = true;
               }
               r.uv.w = 0;
-              r.uv.slots = null;
+              r.uv.lastHash = "";
             }
             // revoke and decrement
 
-            r.el?.removeAttribute("data-idx");
+            if (r.el) {
+              UX.oIntersect?.unobserve(r.el);
+              r.el.removeAttribute("data-idx");
+            }
             delete TTime.st.fuse[key];
           }
           grade.major.atlas.delete(key);
@@ -3967,6 +3974,7 @@ const Utils = Object.freeze({
         if (grade === Props.grade) Props.grade = null;
 
         Precept.simhash.oMutate?.disconnect();
+        UX.oIntersect?.disconnect();
         UX.timers.clear("reflow");
 
         Utils.diffs.capture.hover = Utils.diffs.capture.active = Utils.diffs.capture.focus = null;

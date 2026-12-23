@@ -385,7 +385,8 @@ const doTest = {
     // 1. Bloom.gate skipXform symmetry (F_WAVE && !F_XFORM => skipXform)
     const sampleRect = [...grade.rects.values()].find((r) => r.major === "atlas" && (r.state & Rect.ST_FOVEA) !== 0);
     if (sampleRect) {
-      const snap = { frame: sampleRect.frame, bloom: { ...sampleRect.bloom } };
+      const snap = { frame: sampleRect.frame, diff: sampleRect.css.diff, bloom: { ...sampleRect.bloom } }; 
+      sampleRect.css.diff = 0;
       sampleRect.frame = 10;
       sampleRect.bloom = { mask: Bloom.F_WAVE | Bloom.F_CSS, code: Bloom.GREEN, ttl: 1 };
       const g1 = Bloom.gate(sampleRect, 10, false);
@@ -397,6 +398,7 @@ const doTest = {
       check(g2.skipXform === false, "Bloom.gate forces Xform when F_XFORM / RED is set");
 
       sampleRect.frame = snap.frame;
+      sampleRect.css.diff = snap.diff
       sampleRect.bloom = snap.bloom;
     }
 
