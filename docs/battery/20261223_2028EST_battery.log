@@ -1,0 +1,632 @@
+=== MPOS BATTERY LOG (20261223_2028EST) ===
+Runs: 15 | UA: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0
+
+--- Run #1: xml_suite.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":16,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":274}
+Stages:
+  sync        calls= 299  hz= 14.8  avg=10.990ms  max=49.000ms  o16=25  tot=3286.0ms
+  rate        calls= 297  hz= 14.7  avg=5.822ms  max=22.000ms  o16=12  tot=1729.0ms
+  css         calls=32043  hz= 1583  avg=0.029ms  max=3.000ms  o16=0  tot=945.0ms
+  atlas       calls= 325  hz= 16.1  avg=0.425ms  max=4.000ms  o16=0  tot=138.0ms
+  transforms  calls= 504  hz= 24.9  avg=5.756ms  max=26.000ms  o16=2  tot=2901.0ms
+  box         calls=21174  hz= 1046  avg=0.004ms  max=4.000ms  o16=0  tot=77.0ms
+  render      calls= 505  hz= 24.9  avg=5.170ms  max=24.000ms  o16=1  tot=2611.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":12,"rev":0,"trim":170,"bleed":0,"lod":[171,0,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"14 pools / 32 saved","up":220,"decodes":1342,"decodeMaxMs":726,"svgDispatches":1369,"simhashHits":274,"svgHz":67.6,"decodeAvgMs":169.59,"upHz":10.9,"gpuUploads":"box=363 rgb=26 uv=504","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":112,"allMs":1165}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.69,"qAvg":0.989,"qMin":0.34,"clk":{"gate":295,"pp":295,"sub":3,"fuse":17,"qMin":0.34,"qSum":295.805,"qN":299},"bloom":{"none":49951,"green":717,"red":4780,"brown":1120}}
+Top toSvg Hotspots:
+  128:CANVAS(native)       count=81 (4/s)
+  91:P(poster)             count=75 (3.7/s)
+  206:VIDEO(native)        count=67 (3.3/s)
+  2:H2(native)             count=63 (3.1/s)
+  10:UL(poster)            count=62 (3.1/s)
+  72:SPAN(poster)          count=61 (3/s)
+  71:MP(poster)            count=60 (3/s)
+  183:MP(poster)           count=59 (2.9/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   112ms  firstPaint   paint=1/140
+  +   112ms  audit        7/7 passed
+  +  1165ms  allPainted   paint=137 dirty=12 tot=140
+  + 10051ms  due          test_base status=complete jitter=+51.0ms
+  + 10083ms  spawnFlood   cells=12 chainDepth=4
+  + 15123ms  due          test_flood status=complete jitter=+39.0ms
+  + 15161ms  spawnLoaders count=24
+  + 15629ms  loadersDone  24/24 in 494.0ms
+  + 20226ms  due          test_loaders status=complete jitter=+65.0ms
+  + 20242ms  report       elapsed=20.24s
+
+--- Run #2: xml_suite.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":17,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":276}
+Stages:
+  sync        calls= 217  hz= 10.7  avg=12.336ms  max=32.000ms  o16=20  tot=2677.0ms
+  rate        calls= 219  hz= 10.8  avg=7.037ms  max=26.000ms  o16=10  tot=1541.0ms
+  css         calls=21307  hz=1052.5  avg=0.035ms  max=2.000ms  o16=0  tot=741.0ms
+  atlas       calls= 222  hz=   11  avg=0.464ms  max=3.000ms  o16=0  tot=103.0ms
+  transforms  calls= 377  hz= 18.6  avg=5.594ms  max=19.000ms  o16=2  tot=2109.0ms
+  box         calls=14862  hz=734.1  avg=0.004ms  max=1.000ms  o16=0  tot=65.0ms
+  render      calls= 377  hz= 18.6  avg=4.997ms  max=14.000ms  o16=0  tot=1884.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":12,"rev":0,"trim":170,"bleed":0,"lod":[171,0,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"14 pools / 32 saved","up":174,"decodes":1389,"decodeMaxMs":744,"svgDispatches":1399,"simhashHits":276,"svgHz":69.1,"decodeAvgMs":162.31,"upHz":8.6,"gpuUploads":"box=373 rgb=20 uv=377","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.74,"qAvg":0.985,"qMin":0.614,"clk":{"gate":217,"pp":207,"sub":0,"fuse":17,"qMin":0.614,"qSum":213.816,"qN":217},"bloom":{"none":35000,"green":787,"red":5278,"brown":804}}
+Top toSvg Hotspots:
+  128:CANVAS(native)       count=98 (4.8/s)
+  206:VIDEO(native)        count=90 (4.4/s)
+  91:P(poster)             count=81 (4/s)
+  2:H2(native)             count=68 (3.4/s)
+  126:IMG(poster)          count=68 (3.4/s)
+  10:UL(poster)            count=64 (3.2/s)
+  72:SPAN(poster)          count=63 (3.1/s)
+  127:IMG(poster)          count=61 (3/s)
+Trace:
+  +     1ms  reset        reload=false
+  +     2ms  firstPaint   paint=139/140
+  +     2ms  allPainted   paint=139 dirty=13 tot=140
+  +     2ms  audit        7/7 passed
+  + 10030ms  due          test_base status=complete jitter=+30.0ms
+  + 10065ms  spawnFlood   cells=12 chainDepth=4
+  + 15146ms  due          test_flood status=expired jitter=+80.0ms
+  + 15194ms  spawnLoaders count=24
+  + 15710ms  loadersDone  24/24 in 548.0ms
+  + 20229ms  due          test_loaders status=complete jitter=+34.0ms
+  + 20244ms  report       elapsed=20.24s
+
+--- Run #3: xml_suite.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":17,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":278}
+Stages:
+  sync        calls= 223  hz= 11.1  avg=12.040ms  max=28.000ms  o16=22  tot=2685.0ms
+  rate        calls= 225  hz= 11.2  avg=7.058ms  max=21.000ms  o16=13  tot=1588.0ms
+  css         calls=21998  hz=1091.3  avg=0.033ms  max=2.000ms  o16=0  tot=730.0ms
+  atlas       calls= 229  hz= 11.4  avg=0.406ms  max=2.000ms  o16=0  tot=93.0ms
+  transforms  calls= 385  hz= 19.1  avg=5.301ms  max=17.000ms  o16=1  tot=2041.0ms
+  box         calls=15100  hz=749.1  avg=0.004ms  max=1.000ms  o16=0  tot=54.0ms
+  render      calls= 385  hz= 19.1  avg=4.868ms  max=16.000ms  o16=0  tot=1874.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":12,"rev":0,"trim":170,"bleed":0,"lod":[171,0,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"14 pools / 32 saved","up":177,"decodes":1387,"decodeMaxMs":908,"svgDispatches":1398,"simhashHits":278,"svgHz":69.4,"decodeAvgMs":161.64,"upHz":8.8,"gpuUploads":"box=382 rgb=20 uv=385","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":3,"allMs":3}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.73,"qAvg":0.983,"qMin":0.673,"clk":{"gate":224,"pp":211,"sub":0,"fuse":18,"qMin":0.673,"qSum":220.20800000000006,"qN":224},"bloom":{"none":36096,"green":841,"red":5115,"brown":791}}
+Top toSvg Hotspots:
+  128:CANVAS(native)       count=100 (5/s)
+  206:VIDEO(native)        count=88 (4.4/s)
+  91:P(poster)             count=80 (4/s)
+  2:H2(native)             count=67 (3.3/s)
+  126:IMG(poster)          count=66 (3.3/s)
+  71:MP(poster)            count=63 (3.1/s)
+  69:MP(poster)            count=61 (3/s)
+  244:MP(poster)           count=61 (3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     3ms  firstPaint   paint=139/140
+  +     3ms  allPainted   paint=139 dirty=13 tot=140
+  +     3ms  audit        7/7 passed
+  + 10003ms  due          test_base status=complete jitter=+3.0ms
+  + 10040ms  spawnFlood   cells=12 chainDepth=4
+  + 15040ms  due          test_flood status=complete jitter=+0.0ms
+  + 15082ms  spawnLoaders count=24
+  + 15656ms  loadersDone  24/24 in 605.0ms
+  + 20136ms  due          test_loaders status=complete jitter=+54.0ms
+  + 20158ms  report       elapsed=20.16s
+
+--- Run #4: xml_game.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":16,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":288}
+Stages:
+  sync        calls= 446  hz= 22.1  avg=4.800ms  max=31.000ms  o16=2  tot=2141.0ms
+  rate        calls= 446  hz= 22.1  avg=2.543ms  max=7.000ms  o16=0  tot=1134.0ms
+  css         calls=38423  hz=1907.6  avg=0.019ms  max=2.000ms  o16=0  tot=749.0ms
+  atlas       calls= 451  hz= 22.4  avg=0.632ms  max=6.000ms  o16=0  tot=285.0ms
+  transforms  calls= 874  hz= 43.4  avg=3.015ms  max=25.000ms  o16=1  tot=2635.0ms
+  box         calls=41701  hz=2070.4  avg=0.003ms  max=2.000ms  o16=0  tot=134.0ms
+  render      calls= 874  hz= 43.4  avg=2.698ms  max=25.000ms  o16=1  tot=2358.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":32,"paint":32,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[34,0,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":443,"decodes":4364,"decodeMaxMs":375,"svgDispatches":4402,"simhashHits":288,"svgHz":218.5,"decodeAvgMs":47.02,"upHz":22,"gpuUploads":"box=873 rgb=2 uv=873","lastFloats":{"box":544,"rgb":162,"uv":102},"firstMs":52,"allMs":366}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.96,"qAvg":0.999,"qMin":0.538,"clk":{"gate":444,"pp":444,"sub":2,"fuse":18,"qMin":0.538,"qSum":445.538,"qN":446},"bloom":{"none":2581,"green":19,"red":20821,"brown":426}}
+Top toSvg Hotspots:
+  21:DIV(poster)           count=373 (18.5/s)
+  22:HR(poster)            count=357 (17.7/s)
+  23:HR(poster)            count=357 (17.7/s)
+  24:DIV(poster)           count=355 (17.6/s)
+  25:HR(poster)            count=355 (17.6/s)
+  26:HR(poster)            count=201 (10/s)
+  46:SECTION(native)       count=197 (9.8/s)
+  41:HR(poster)            count=195 (9.7/s)
+Trace:
+  +     0ms  reset        reload=true
+  +    52ms  firstPaint   paint=1/32
+  +    52ms  audit        7/7 passed
+  +   366ms  allPainted   paint=32 dirty=0 tot=32
+  + 10037ms  due          test_base status=complete jitter=+37.0ms
+  + 10061ms  spawnFlood   cells=12 chainDepth=4
+  + 15097ms  due          test_flood status=complete jitter=+36.0ms
+  + 15128ms  spawnLoaders count=24
+  + 15493ms  loadersDone  24/24 in 387.0ms
+  + 20134ms  due          test_loaders status=complete jitter=+6.0ms
+  + 20142ms  report       elapsed=20.14s
+
+--- Run #5: xml_game.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":11,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":306}
+Stages:
+  sync        calls= 482  hz=   24  avg=5.015ms  max=10.000ms  o16=0  tot=2417.0ms
+  rate        calls= 482  hz=   24  avg=3.041ms  max=8.000ms  o16=0  tot=1466.0ms
+  css         calls=31661  hz=1574.4  avg=0.023ms  max=2.000ms  o16=0  tot=731.0ms
+  atlas       calls= 485  hz= 24.1  avg=0.522ms  max=3.000ms  o16=0  tot=253.0ms
+  transforms  calls= 905  hz=   45  avg=2.833ms  max=9.000ms  o16=0  tot=2564.0ms
+  box         calls=42671  hz=2121.9  avg=0.003ms  max=1.000ms  o16=0  tot=138.0ms
+  render      calls= 905  hz=   45  avg=2.559ms  max=7.000ms  o16=0  tot=2316.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":32,"paint":32,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[34,0,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":439,"decodes":4325,"decodeMaxMs":255,"svgDispatches":4343,"simhashHits":306,"svgHz":216,"decodeAvgMs":49.15,"upHz":21.8,"gpuUploads":"box=905 rgb=0 uv=905","lastFloats":{"box":544,"rgb":0,"uv":102},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.88,"qAvg":1,"qMin":1,"clk":{"gate":475,"pp":408,"sub":7,"fuse":19,"qMin":1,"qSum":482,"qN":482},"bloom":{"none":2651,"green":3,"red":22253,"brown":389}}
+Top toSvg Hotspots:
+  21:DIV(poster)           count=290 (14.4/s)
+  22:HR(poster)            count=289 (14.4/s)
+  23:HR(poster)            count=286 (14.2/s)
+  25:HR(poster)            count=277 (13.8/s)
+  24:DIV(poster)           count=273 (13.6/s)
+  26:HR(poster)            count=269 (13.4/s)
+  46:SECTION(native)       count=267 (13.3/s)
+  27:HR(poster)            count=263 (13.1/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=32/32
+  +     1ms  allPainted   paint=32 dirty=13 tot=32
+  +     1ms  audit        7/7 passed
+  + 10031ms  due          test_base status=complete jitter=+31.0ms
+  + 10051ms  spawnFlood   cells=12 chainDepth=4
+  + 15065ms  due          test_flood status=complete jitter=+14.0ms
+  + 15090ms  spawnLoaders count=24
+  + 15399ms  loadersDone  24/24 in 327.0ms
+  + 20102ms  due          test_loaders status=complete jitter=+12.0ms
+  + 20110ms  report       elapsed=20.11s
+
+--- Run #6: xml_game.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":16,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":297}
+Stages:
+  sync        calls= 487  hz= 24.2  avg=5.244ms  max=15.000ms  o16=0  tot=2554.0ms
+  rate        calls= 489  hz= 24.3  avg=3.266ms  max=8.000ms  o16=0  tot=1597.0ms
+  css         calls=31684  hz=1573.3  avg=0.025ms  max=2.000ms  o16=0  tot=798.0ms
+  atlas       calls= 492  hz= 24.4  avg=0.555ms  max=3.000ms  o16=0  tot=273.0ms
+  transforms  calls= 895  hz= 44.4  avg=2.846ms  max=17.000ms  o16=1  tot=2547.0ms
+  box         calls=41683  hz=2069.8  avg=0.003ms  max=1.000ms  o16=0  tot=138.0ms
+  render      calls= 895  hz= 44.4  avg=2.531ms  max=13.000ms  o16=0  tot=2265.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":32,"paint":32,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[34,0,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":424,"decodes":4169,"decodeMaxMs":382,"svgDispatches":4182,"simhashHits":297,"svgHz":207.7,"decodeAvgMs":50.18,"upHz":21.1,"gpuUploads":"box=894 rgb=0 uv=895","lastFloats":{"box":544,"rgb":0,"uv":102},"firstMs":0,"allMs":0}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.84,"qAvg":1,"qMin":1,"clk":{"gate":493,"pp":411,"sub":0,"fuse":19,"qMin":1,"qSum":493,"qN":493},"bloom":{"none":3429,"green":3,"red":22244,"brown":407}}
+Top toSvg Hotspots:
+  21:DIV(poster)           count=301 (14.9/s)
+  22:HR(poster)            count=276 (13.7/s)
+  23:HR(poster)            count=276 (13.7/s)
+  46:SECTION(native)       count=271 (13.5/s)
+  24:DIV(poster)           count=267 (13.3/s)
+  25:HR(poster)            count=264 (13.1/s)
+  26:HR(poster)            count=258 (12.8/s)
+  27:HR(poster)            count=249 (12.4/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=32/32
+  +     1ms  allPainted   paint=32 dirty=13 tot=32
+  +     1ms  audit        7/7 passed
+  + 10005ms  due          test_base status=complete jitter=+5.0ms
+  + 10031ms  spawnFlood   cells=12 chainDepth=4
+  + 15070ms  due          test_flood status=complete jitter=+38.0ms
+  + 15099ms  spawnLoaders count=24
+  + 15519ms  loadersDone  24/24 in 442.0ms
+  + 20127ms  due          test_loaders status=complete jitter=+28.0ms
+  + 20139ms  report       elapsed=20.14s
+
+--- Run #7: xml_slide.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":11,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":372}
+Stages:
+  sync        calls= 503  hz=   25  avg=3.358ms  max=13.000ms  o16=0  tot=1689.0ms
+  rate        calls= 503  hz=   25  avg=1.441ms  max=6.000ms  o16=0  tot=725.0ms
+  css         calls=24999  hz=1244.9  avg=0.017ms  max=2.000ms  o16=0  tot=423.0ms
+  atlas       calls= 508  hz= 25.3  avg=0.695ms  max=2.000ms  o16=0  tot=353.0ms
+  transforms  calls=1000  hz= 49.8  avg=2.719ms  max=11.000ms  o16=0  tot=2719.0ms
+  box         calls=36035  hz=1794.5  avg=0.003ms  max=1.000ms  o16=0  tot=109.0ms
+  render      calls=1002  hz= 49.9  avg=2.522ms  max=24.000ms  o16=1  tot=2527.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":12,"rev":0,"trim":32,"bleed":0,"lod":[32,0,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":513,"decodes":5731,"decodeMaxMs":339,"svgDispatches":5757,"simhashHits":372,"svgHz":286.7,"decodeAvgMs":36.88,"upHz":25.5,"gpuUploads":"box=999 rgb=22 uv=999","lastFloats":{"box":512,"rgb":156,"uv":96},"firstMs":48,"allMs":163}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.99,"qAvg":1,"qMin":1,"clk":{"gate":501,"pp":501,"sub":2,"fuse":18,"qMin":1,"qSum":503,"qN":503},"bloom":{"none":3340,"green":4,"red":17351,"brown":451}}
+Top toSvg Hotspots:
+  18:H2(poster)            count=341 (17/s)
+  23:H2(poster)            count=282 (14/s)
+  7:H3(poster)             count=236 (11.8/s)
+  9:LI(poster)             count=225 (11.2/s)
+  11:LI(poster)            count=225 (11.2/s)
+  13:LI(poster)            count=225 (11.2/s)
+  15:LI(poster)            count=225 (11.2/s)
+  19:P(poster)             count=223 (11.1/s)
+Trace:
+  +     0ms  reset        reload=true
+  +    48ms  firstPaint   paint=1/28
+  +    48ms  audit        7/7 passed
+  +   163ms  allPainted   paint=24 dirty=12 tot=28
+  + 10029ms  due          test_base status=complete jitter=+29.0ms
+  + 10046ms  spawnFlood   cells=12 chainDepth=4
+  + 15047ms  due          test_flood status=complete jitter=+1.0ms
+  + 15069ms  spawnLoaders count=24
+  + 15473ms  loadersDone  24/24 in 421.0ms
+  + 20075ms  due          test_loaders status=complete jitter=+6.0ms
+  + 20081ms  report       elapsed=20.08s
+
+--- Run #8: xml_slide.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":10,"inFlight":12,"leakedDirty":0,"activeFuses":0,"simhashHits":335}
+Stages:
+  sync        calls= 591  hz= 29.4  avg=3.565ms  max=16.000ms  o16=0  tot=2107.0ms
+  rate        calls= 591  hz= 29.4  avg=1.709ms  max=7.000ms  o16=0  tot=1010.0ms
+  css         calls=30066  hz=1496.4  avg=0.016ms  max=2.000ms  o16=0  tot=484.0ms
+  atlas       calls= 594  hz= 29.6  avg=0.623ms  max=4.000ms  o16=0  tot=370.0ms
+  transforms  calls=1150  hz= 57.2  avg=2.707ms  max=11.000ms  o16=0  tot=3113.0ms
+  box         calls=40624  hz=2021.9  avg=0.003ms  max=1.000ms  o16=0  tot=128.0ms
+  render      calls=1150  hz= 57.2  avg=2.467ms  max=10.000ms  o16=0  tot=2837.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":12,"rev":0,"trim":32,"bleed":0,"lod":[32,0,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":576,"decodes":5875,"decodeMaxMs":396,"svgDispatches":5886,"simhashHits":335,"svgHz":293,"decodeAvgMs":36.36,"upHz":28.7,"gpuUploads":"box=1150 rgb=20 uv=1150","lastFloats":{"box":512,"rgb":156,"uv":96},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.95,"qAvg":1,"qMin":1,"clk":{"gate":578,"pp":382,"sub":13,"fuse":19,"qMin":1,"qSum":591,"qN":591},"bloom":{"none":3983,"green":3,"red":20351,"brown":544}}
+Top toSvg Hotspots:
+  36:H2(poster)            count=268 (13.3/s)
+  32:H2(poster)            count=263 (13.1/s)
+  7:H3(poster)             count=244 (12.1/s)
+  9:LI(poster)             count=239 (11.9/s)
+  18:H2(poster)            count=237 (11.8/s)
+  19:P(poster)             count=237 (11.8/s)
+  20:P(poster)             count=237 (11.8/s)
+  11:LI(poster)            count=236 (11.7/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=28/28
+  +     1ms  allPainted   paint=28 dirty=13 tot=28
+  +     1ms  audit        7/7 passed
+  + 10021ms  due          test_base status=complete jitter=+21.0ms
+  + 10043ms  spawnFlood   cells=12 chainDepth=4
+  + 15057ms  due          test_flood status=complete jitter=+14.0ms
+  + 15081ms  spawnLoaders count=24
+  + 15512ms  loadersDone  24/24 in 450.0ms
+  + 20085ms  due          test_loaders status=complete jitter=+3.0ms
+  + 20092ms  report       elapsed=20.09s
+
+--- Run #9: xml_slide.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":10,"leakedDirty":0,"activeFuses":0,"simhashHits":293}
+Stages:
+  sync        calls= 702  hz=   35  avg=2.950ms  max=20.000ms  o16=1  tot=2071.0ms
+  rate        calls= 704  hz= 35.1  avg=1.179ms  max=6.000ms  o16=0  tot=830.0ms
+  css         calls=35865  hz=1785.8  avg=0.012ms  max=2.000ms  o16=0  tot=416.0ms
+  atlas       calls= 708  hz= 35.3  avg=0.614ms  max=4.000ms  o16=0  tot=435.0ms
+  transforms  calls=1380  hz= 68.7  avg=2.558ms  max=16.000ms  o16=0  tot=3530.0ms
+  box         calls=46990  hz=2339.8  avg=0.002ms  max=2.000ms  o16=0  tot=111.0ms
+  render      calls=1380  hz= 68.7  avg=2.358ms  max=16.000ms  o16=0  tot=3254.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":10,"rev":0,"trim":32,"bleed":0,"lod":[32,0,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":695,"decodes":6705,"decodeMaxMs":242,"svgDispatches":6714,"simhashHits":293,"svgHz":334.3,"decodeAvgMs":31.36,"upHz":34.6,"gpuUploads":"box=1379 rgb=0 uv=1380","lastFloats":{"box":512,"rgb":0,"uv":96},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.97,"qAvg":1,"qMin":1,"clk":{"gate":709,"pp":408,"sub":0,"fuse":20,"qMin":1,"qSum":709,"qN":709},"bloom":{"none":5310,"green":2,"red":23921,"brown":6}}
+Top toSvg Hotspots:
+  7:H3(poster)             count=318 (15.8/s)
+  9:LI(poster)             count=316 (15.7/s)
+  11:LI(poster)            count=288 (14.3/s)
+  18:H2(poster)            count=286 (14.2/s)
+  13:LI(poster)            count=285 (14.2/s)
+  19:P(poster)             count=283 (14.1/s)
+  15:LI(poster)            count=282 (14/s)
+  23:H2(poster)            count=281 (14/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=28/28
+  +     1ms  allPainted   paint=28 dirty=13 tot=28
+  +     1ms  audit        7/7 passed
+  + 10007ms  due          test_base status=complete jitter=+7.0ms
+  + 10025ms  spawnFlood   cells=12 chainDepth=4
+  + 15031ms  due          test_flood status=complete jitter=+6.0ms
+  + 15054ms  spawnLoaders count=24
+  + 15462ms  loadersDone  24/24 in 427.0ms
+  + 20075ms  due          test_loaders status=complete jitter=+21.0ms
+  + 20083ms  report       elapsed=20.08s
+
+--- Run #10: xml_physic.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":0,"simhashHits":288}
+Stages:
+  sync        calls= 438  hz= 21.8  avg=11.594ms  max=106.000ms  o16=25  tot=5078.0ms
+  rate        calls= 438  hz= 21.8  avg=1.804ms  max=10.000ms  o16=0  tot=790.0ms
+  css         calls=7877  hz=391.6  avg=0.053ms  max=2.000ms  o16=0  tot=414.0ms
+  atlas       calls= 441  hz= 21.9  avg=0.075ms  max=2.000ms  o16=0  tot=33.0ms
+  transforms  calls= 521  hz= 25.9  avg=9.541ms  max=102.000ms  o16=12  tot=4971.0ms
+  box         calls=3740  hz=185.9  avg=0.013ms  max=7.000ms  o16=0  tot=48.0ms
+  render      calls= 522  hz= 25.9  avg=9.314ms  max=102.000ms  o16=12  tot=4862.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":100,"decodes":349,"decodeMaxMs":310,"svgDispatches":361,"simhashHits":288,"svgHz":17.9,"decodeAvgMs":54.15,"upHz":5,"gpuUploads":"box=513 rgb=2 uv=520","lastFloats":{"box":464,"rgb":147,"uv":87},"firstMs":192,"allMs":205}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.19,"qAvg":0.99,"qMin":0.157,"clk":{"gate":436,"pp":432,"sub":2,"fuse":18,"qMin":0.157,"qSum":433.808,"qN":438},"bloom":{"none":17511,"green":90,"red":1520,"brown":6}}
+Top toSvg Hotspots:
+  56:SPAN(poster)          count=62 (3.1/s)
+  55:MP(poster)            count=59 (2.9/s)
+  53:MP(poster)            count=55 (2.7/s)
+  51:MP(poster)            count=44 (2.2/s)
+  63:DIV(poster)           count=15 (0.7/s)
+  75:DIV(poster)           count=11 (0.5/s)
+  57:DIV(poster)           count=10 (0.5/s)
+  59:DIV(poster)           count=10 (0.5/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   192ms  firstPaint   paint=1/18
+  +   192ms  audit        7/7 passed
+  +   205ms  allPainted   paint=15 dirty=6 tot=18
+  + 10012ms  due          test_base status=complete jitter=+12.0ms
+  + 10050ms  spawnFlood   cells=12 chainDepth=4
+  + 15061ms  due          test_flood status=complete jitter=+10.0ms
+  + 15098ms  spawnLoaders count=24
+  + 15418ms  loadersDone  24/24 in 348.0ms
+  + 20103ms  due          test_loaders status=complete jitter=+4.0ms
+  + 20116ms  report       elapsed=20.12s
+
+--- Run #11: xml_physic.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":0,"simhashHits":298}
+Stages:
+  sync        calls= 631  hz= 31.4  avg=8.125ms  max=41.000ms  o16=11  tot=5127.0ms
+  rate        calls= 632  hz= 31.4  avg=1.896ms  max=8.000ms  o16=0  tot=1198.0ms
+  css         calls=10613  hz=527.7  avg=0.058ms  max=2.000ms  o16=0  tot=619.0ms
+  atlas       calls= 633  hz= 31.5  avg=0.063ms  max=2.000ms  o16=0  tot=40.0ms
+  transforms  calls= 720  hz= 35.8  avg=6.358ms  max=33.000ms  o16=6  tot=4578.0ms
+  box         calls=4643  hz=230.9  avg=0.011ms  max=3.000ms  o16=0  tot=49.0ms
+  render      calls= 720  hz= 35.8  avg=6.121ms  max=31.000ms  o16=6  tot=4407.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":106,"decodes":423,"decodeMaxMs":97,"svgDispatches":438,"simhashHits":298,"svgHz":21.8,"decodeAvgMs":44.58,"upHz":5.3,"gpuUploads":"box=500 rgb=0 uv=720","lastFloats":{"box":464,"rgb":0,"uv":87},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.14,"qAvg":0.998,"qMin":0.498,"clk":{"gate":604,"pp":404,"sub":27,"fuse":20,"qMin":0.498,"qSum":629.789,"qN":631},"bloom":{"none":24726,"green":112,"red":1894,"brown":5}}
+Top toSvg Hotspots:
+  114:SPAN(poster)         count=80 (4/s)
+  113:MP(poster)           count=79 (3.9/s)
+  111:MP(poster)           count=68 (3.4/s)
+  109:MP(poster)           count=54 (2.7/s)
+  121:DIV(poster)          count=23 (1.1/s)
+  117:DIV(poster)          count=19 (0.9/s)
+  115:DIV(poster)          count=16 (0.8/s)
+  133:DIV(poster)          count=12 (0.6/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=18/18
+  +     1ms  allPainted   paint=18 dirty=1 tot=18
+  +     1ms  audit        7/7 passed
+  + 10012ms  due          test_base status=complete jitter=+12.0ms
+  + 10035ms  spawnFlood   cells=12 chainDepth=4
+  + 15048ms  due          test_flood status=complete jitter=+11.0ms
+  + 15093ms  spawnLoaders count=24
+  + 15399ms  loadersDone  24/24 in 340.0ms
+  + 20098ms  due          test_loaders status=complete jitter=+5.0ms
+  + 20111ms  report       elapsed=20.11s
+
+--- Run #12: xml_physic.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":0,"simhashHits":287}
+Stages:
+  sync        calls= 643  hz=   32  avg=8.128ms  max=26.000ms  o16=12  tot=5226.0ms
+  rate        calls= 645  hz= 32.1  avg=1.803ms  max=7.000ms  o16=0  tot=1163.0ms
+  css         calls=10994  hz=546.5  avg=0.052ms  max=2.000ms  o16=0  tot=577.0ms
+  atlas       calls= 647  hz= 32.2  avg=0.063ms  max=2.000ms  o16=0  tot=41.0ms
+  transforms  calls= 724  hz=   36  avg=6.265ms  max=25.000ms  o16=3  tot=4536.0ms
+  box         calls=4672  hz=232.2  avg=0.006ms  max=1.000ms  o16=0  tot=28.0ms
+  render      calls= 724  hz=   36  avg=6.030ms  max=25.000ms  o16=3  tot=4366.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":97,"decodes":396,"decodeMaxMs":89,"svgDispatches":408,"simhashHits":287,"svgHz":20.3,"decodeAvgMs":46.58,"upHz":4.8,"gpuUploads":"box=524 rgb=0 uv=724","lastFloats":{"box":464,"rgb":0,"uv":87},"firstMs":2,"allMs":2}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.13,"qAvg":0.999,"qMin":0.719,"clk":{"gate":646,"pp":428,"sub":15,"fuse":19,"qMin":0.355,"qSum":660.5509999999999,"qN":662},"bloom":{"none":25319,"green":116,"red":1999,"brown":0}}
+Top toSvg Hotspots:
+  172:SPAN(poster)         count=76 (3.8/s)
+  171:MP(poster)           count=74 (3.7/s)
+  169:MP(poster)           count=64 (3.2/s)
+  167:MP(poster)           count=46 (2.3/s)
+  179:DIV(poster)          count=24 (1.2/s)
+  173:DIV(poster)          count=15 (0.7/s)
+  175:DIV(poster)          count=14 (0.7/s)
+  195:DIV(poster)          count=14 (0.7/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=18/18
+  +     2ms  allPainted   paint=18 dirty=1 tot=18
+  +     2ms  audit        7/7 passed
+  + 10021ms  due          test_base status=complete jitter=+21.0ms
+  + 10048ms  spawnFlood   cells=12 chainDepth=4
+  + 15073ms  due          test_flood status=complete jitter=+25.0ms
+  + 15102ms  spawnLoaders count=24
+  + 15382ms  loadersDone  24/24 in 300.0ms
+  + 20109ms  due          test_loaders status=complete jitter=+7.0ms
+  + 20118ms  report       elapsed=20.12s
+
+--- Run #13: xml_emit.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":629,"atlasSet":629,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":405,"inFlight":12,"leakedDirty":0,"activeFuses":4,"simhashHits":190547}
+Stages:
+  sync        calls= 303  hz= 14.9  avg=28.172ms  max=80.000ms  o16=258  tot=8536.0ms
+  rate        calls= 286  hz=   14  avg=20.339ms  max=58.000ms  o16=157  tot=5817.0ms
+  css         calls=225358  hz=11057.3  avg=0.018ms  max=7.000ms  o16=0  tot=4041.0ms
+  atlas       calls= 392  hz= 19.2  avg=0.684ms  max=4.000ms  o16=0  tot=268.0ms
+  transforms  calls= 545  hz= 26.7  avg=5.127ms  max=32.000ms  o16=3  tot=2794.0ms
+  box         calls=235564  hz=11558  avg=0.001ms  max=3.000ms  o16=0  tot=329.0ms
+  render      calls= 549  hz= 26.9  avg=2.854ms  max=28.000ms  o16=2  tot=1567.0ms
+Atlas/GPU: {"tot":629,"key":654,"alloc":629,"paint":628,"dirty":12,"rev":0,"trim":630,"bleed":0,"lod":[618,12,0],"mips":{"+0.25":628,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"108 pools / 178 saved","up":316,"decodes":1905,"decodeMaxMs":514,"svgDispatches":1934,"simhashHits":190547,"svgHz":94.9,"decodeAvgMs":96.52,"upHz":15.5,"gpuUploads":"box=438 rgb=95 uv=545","lastFloats":{"box":10080,"rgb":1890,"uv":1890},"firstMs":420,"allMs":3253}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.8,"qAvg":0.644,"qMin":0.211,"clk":{"gate":284,"pp":214,"sub":15,"fuse":17,"qMin":0.211,"qSum":195.173,"qN":303},"bloom":{"none":126929,"green":6630,"red":47074,"brown":2674}}
+Top toSvg Hotspots:
+  956:DIV(poster)          count=21 (1/s)
+  1133:DIV(poster)         count=21 (1/s)
+  1140:DIV(poster)         count=20 (1/s)
+  944:DIV(poster)          count=19 (0.9/s)
+  1147:DIV(poster)         count=19 (0.9/s)
+  1154:DIV(poster)         count=19 (0.9/s)
+  1161:DIV(poster)         count=19 (0.9/s)
+  1168:DIV(poster)         count=19 (0.9/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   421ms  firstPaint   paint=1/1210
+  +   421ms  audit        7/7 passed
+  +  3253ms  allPainted   paint=621 dirty=12 tot=629
+  + 10031ms  due          test_base status=complete jitter=+31.0ms
+  + 10115ms  spawnFlood   cells=12 chainDepth=4
+  + 15141ms  due          test_flood status=complete jitter=+25.0ms
+  + 15315ms  spawnLoaders count=24
+  + 15650ms  loadersDone  24/24 in 471.0ms
+  + 20355ms  due          test_loaders status=complete jitter=+40.0ms
+  + 20381ms  report       elapsed=20.38s
+
+--- Run #14: xml_emit.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":629,"atlasSet":629,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":439,"inFlight":12,"leakedDirty":0,"activeFuses":4,"simhashHits":158192}
+Stages:
+  sync        calls= 328  hz= 16.2  avg=27.726ms  max=68.000ms  o16=302  tot=9094.0ms
+  rate        calls= 330  hz= 16.3  avg=18.409ms  max=55.000ms  o16=150  tot=6075.0ms
+  css         calls=218568  hz=10770.6  avg=0.018ms  max=12.000ms  o16=0  tot=4029.0ms
+  atlas       calls= 370  hz= 18.2  avg=0.608ms  max=4.000ms  o16=0  tot=225.0ms
+  transforms  calls= 533  hz= 26.3  avg=4.739ms  max=17.000ms  o16=1  tot=2526.0ms
+  box         calls=235618  hz=11610.8  avg=0.001ms  max=4.000ms  o16=0  tot=281.0ms
+  render      calls= 533  hz= 26.3  avg=2.600ms  max=13.000ms  o16=0  tot=1386.0ms
+Atlas/GPU: {"tot":629,"key":654,"alloc":629,"paint":629,"dirty":12,"rev":0,"trim":630,"bleed":0,"lod":[618,12,0],"mips":{"+0.25":628,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"108 pools / 178 saved","up":272,"decodes":1943,"decodeMaxMs":424,"svgDispatches":1950,"simhashHits":158192,"svgHz":96.1,"decodeAvgMs":101.02,"upHz":13.4,"gpuUploads":"box=373 rgb=79 uv=533","lastFloats":{"box":10080,"rgb":1893,"uv":1890},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.63,"qAvg":0.65,"qMin":0.295,"clk":{"gate":328,"pp":225,"sub":0,"fuse":18,"qMin":0.295,"qSum":213.29899999999984,"qN":328},"bloom":{"none":159369,"green":6617,"red":44070,"brown":1378}}
+Top toSvg Hotspots:
+  1147:DIV(poster)         count=30 (1.5/s)
+  1154:DIV(poster)         count=29 (1.4/s)
+  1133:DIV(poster)         count=29 (1.4/s)
+  1140:DIV(poster)         count=29 (1.4/s)
+  1161:DIV(poster)         count=28 (1.4/s)
+  1168:DIV(poster)         count=27 (1.3/s)
+  1185:DIV(poster)         count=27 (1.3/s)
+  1178:DIV(poster)         count=27 (1.3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=628/629
+  +     2ms  allPainted   paint=628 dirty=13 tot=629
+  +     2ms  audit        7/7 passed
+  + 10006ms  due          test_base status=complete jitter=+6.0ms
+  + 10085ms  spawnFlood   cells=12 chainDepth=4
+  + 15091ms  due          test_flood status=complete jitter=+6.0ms
+  + 15239ms  spawnLoaders count=24
+  + 16324ms  loadersDone  24/24 in 1171.0ms
+  + 20254ms  due          test_loaders status=complete jitter=+15.0ms
+  + 20293ms  report       elapsed=20.29s
+
+--- Run #15: xml_emit.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":631,"atlasSet":631,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":439,"inFlight":12,"leakedDirty":0,"activeFuses":6,"simhashHits":163033}
+Stages:
+  sync        calls= 341  hz= 16.8  avg=26.572ms  max=68.000ms  o16=295  tot=9061.0ms
+  rate        calls= 343  hz= 16.9  avg=17.603ms  max=56.000ms  o16=150  tot=6038.0ms
+  css         calls=220345  hz=10886.1  avg=0.018ms  max=5.000ms  o16=0  tot=4037.0ms
+  atlas       calls= 394  hz= 19.5  avg=0.553ms  max=4.000ms  o16=0  tot=218.0ms
+  transforms  calls= 558  hz= 27.6  avg=4.477ms  max=22.000ms  o16=1  tot=2498.0ms
+  box         calls=244330  hz=12071  avg=0.001ms  max=8.000ms  o16=0  tot=243.0ms
+  render      calls= 558  hz= 27.6  avg=2.566ms  max=20.000ms  o16=1  tot=1432.0ms
+Atlas/GPU: {"tot":631,"key":656,"alloc":630,"paint":630,"dirty":12,"rev":0,"trim":632,"bleed":0,"lod":[618,14,0],"mips":{"+0.25":630,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"109 pools / 179 saved","up":284,"decodes":2230,"decodeMaxMs":432,"svgDispatches":2240,"simhashHits":163033,"svgHz":110.7,"decodeAvgMs":85.89,"upHz":14,"gpuUploads":"box=355 rgb=86 uv=558","lastFloats":{"box":10112,"rgb":1896,"uv":1896},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.64,"qAvg":0.679,"qMin":0.292,"clk":{"gate":433,"pp":286,"sub":0,"fuse":23,"qMin":0.292,"qSum":294.8419999999999,"qN":433},"bloom":{"none":166499,"green":6687,"red":45053,"brown":1553}}
+Top toSvg Hotspots:
+  1133:DIV(poster)         count=35 (1.7/s)
+  1140:DIV(poster)         count=35 (1.7/s)
+  1147:DIV(poster)         count=34 (1.7/s)
+  1154:DIV(poster)         count=33 (1.6/s)
+  1168:DIV(poster)         count=32 (1.6/s)
+  1161:DIV(poster)         count=32 (1.6/s)
+  1213:DIV(poster)         count=31 (1.5/s)
+  1274:DIV(poster)         count=31 (1.5/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=629/629
+  +     2ms  allPainted   paint=629 dirty=13 tot=629
+  +     2ms  audit        7/7 passed
+  + 10009ms  due          test_base status=complete jitter=+9.0ms
+  + 10076ms  spawnFlood   cells=12 chainDepth=4
+  + 15097ms  due          test_flood status=complete jitter=+21.0ms
+  + 15210ms  spawnLoaders count=24
+  + 16159ms  loadersDone  24/24 in 1018.0ms
+  + 20215ms  due          test_loaders status=complete jitter=+5.0ms
+  + 20241ms  report       elapsed=20.24s

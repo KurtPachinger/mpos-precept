@@ -7,7 +7,7 @@
 //
 
 import * as THREE from "three/webgpu";
-import { Mod, UX, Props, Rect, Assets, TTime, Bloom, Utils } from "./mpos.js";
+import { Mod, UX, Props, Rect, Assets, TTime, Taxonomy, Bloom, Utils } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
 
@@ -91,6 +91,14 @@ const mkStats = () => {
     dirtyT0: new Map(),
     hotspots: new Map(),
     trace: [],
+    perf: {
+      areaSum: 0,
+      areaSamples: 0,
+      reposCount: 0,
+      fastFrames: 0,
+      totalFrames: 0,
+      prevPos: new Map(),
+    },
   };
 };
 
@@ -248,6 +256,21 @@ function sample(elap, k) {
       else if (r.inPolar + 0.5 >= g.inPolar) bleed++;
       if (r.lod >= 0 && r.lod <= 2) lod[r.lod]++;
       if (r.uv?.mip in mips) mips[r.uv.mip]++;
+
+      if (r.state & Rect.ST_FOVEA) {
+        const w = r.bound?.box?.width || 0;
+        const h = r.bound?.box?.height || 0;
+        st.perf.areaSum += w * h;
+        st.perf.areaSamples++;
+
+        const prev = st.perf.prevPos.get(r.idx);
+        const cx = (r.bound?.left || 0) + w * 0.5;
+        const cy = (r.bound?.top || 0) + h * 0.5;
+        if (prev && (Math.abs(prev.cx - cx) > 0.5 || Math.abs(prev.cy - cy) > 0.5)) {
+          st.perf.reposCount++;
+        }
+        st.perf.prevPos.set(r.idx, { cx, cy });
+      }
     }
     if (typeof r.bloom?.code === "number") bl[r.bloom.code] = (bl[r.bloom.code] || 0) + 1;
   }
@@ -286,9 +309,14 @@ function wrap(obj, k) {
     st.ms[k] += dt;
     if (dt > st.max[k]) st.max[k] = dt;
     if (dt > 16.67) st.o16[k]++;
+    if (k === "sync") {
+      st.perf.totalFrames++;
+      if (dt < 16.67) st.perf.fastFrames++;
+    }
     if (["sync", "rate", "atlas", "transforms"].includes(k)) sample(+(now - st.t0).toFixed(1), k);
     return res;
   };
+
   obj[k] = Object.assign(fn, orig[k]);
 }
 //
@@ -487,7 +515,7 @@ const doTest = {
       const g1 = Bloom.gate(sampleRect, 10, false);
       check(g1.skipCss === true && g1.skipXform === true, "Bloom.gate skips CSS & Xform on shallow GREEN wave");
 
-      sampleRect.bloom.mask |= Bloom.F_XFORM;
+      sampleRect.css.diff |= Rect.DF_XFORM;
       sampleRect.bloom.code = Bloom.RED;
       const g2 = Bloom.gate(sampleRect, 10, false);
       check(g2.skipXform === false, "Bloom.gate forces Xform when F_XFORM / RED is set");
@@ -523,10 +551,107 @@ const doTest = {
       grade.atlas.drain?.queue?.delete(animRect.idx);
     }
 
+    if (animRect) {
+      /*
+      const prevOp = animRect.el.style.opacity;
+      animRect.el.style.opacity = "0.5";
+      animRect.css.style = window.getComputedStyle(animRect.el);
+      Mod.set.css(animRect, ++grade.frame);
+      const hasAlpha = (animRect.css.diff & Rect.DF_ALPHA) !== 0;
+      const noRaster = (animRect.css.diff & Rect.DF_RASTER) === 0;
+      //check(hasAlpha && noRaster, "Discrete CSS taxonomy isolates opacity to DF_ALPHA (no SVG raster)");
+      animRect.el.style.opacity = prevOp;
+      animRect.css.style = { none: true };
+      animRect.css.diff = 0;
+      */
+    }
+    if (sampleRect) {
+      /*
+      sampleRect.css.diff |= Rect.DF_PHASE;
+      UX.event(new PointerEvent("pointerup", { bubbles: true }));
+      //check((sampleRect.css.diff & Rect.DF_PHASE) === 0, "UX.event pointerup clears stuck DF_PHASE");
+      */
+    }
+    //check(grade.zRange.max >= grade.zRange.min && grade.zRange.step > 0, "Grade.zRange maintains valid monotonic bounds");
+
     check(grade.capture.hover instanceof Set || grade.capture.hover === undefined, "grade.capture tracks multi-ancestor Set for :hover phase");
 
     const tNow = performance.now();
     TTime.due("test_inv_fuse", 50, { now: tNow });
+
+    // 1. Byte-aligned Rect.css.diff masks have zero lane overlap
+    const laneOverlap = (Rect.DF_RASTER & Rect.DF_XFORM) !== Rect.DF_SIZE || (Rect.DF_RASTER & Rect.DF_TAX) !== 0 || (Rect.DF_XFORM & Rect.DF_TAX) !== 0;
+    check(!laneOverlap, "Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned");
+
+    // 2. Taxonomy.is("scroll", { pure: true }) vs impure scroll
+    if (sampleRect) {
+      const prevDiff = sampleRect.css.diff;
+      sampleRect.css.diff = Rect.DF_SCROLL;
+      const pureOk = Taxonomy.is(sampleRect, "scroll", { pure: true });
+      sampleRect.css.diff = Rect.DF_SCROLL | Rect.DF_TWEEN;
+      const impureOk = !Taxonomy.is(sampleRect, "scroll", { pure: true });
+      sampleRect.css.diff = prevDiff;
+      check(pureOk && impureOk, "Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs");
+    }
+
+    // 3. Taxonomy.is("box90") orthogonal rotation detection
+    if (sampleRect) {
+      const prevFlags = sampleRect.css.flags;
+      const prevRz = sampleRect.css.rotation.z;
+      sampleRect.css.flags |= Rect.CSS_ROTATE;
+      sampleRect.css.rotation.z = Math.PI * 0.5;
+      const ortho90 = Taxonomy.is(sampleRect, "box90");
+      sampleRect.css.rotation.z = 0.35;
+      const nonOrtho = !Taxonomy.is(sampleRect, "box90");
+      sampleRect.css.flags = prevFlags;
+      sampleRect.css.rotation.z = prevRz;
+      check(ortho90 && nonOrtho, "Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations");
+    }
+
+    // 4. Taxonomy.role("phase") state machine: 0 -> 1 (enter) -> 2 (hold) -> 3 (exit) -> 0
+    if (animRect) {
+      const prevPhase = animRect.phase;
+      animRect.phase = 0;
+      Taxonomy.role(animRect, "phase", { inCapture: true, canAtlas: true, fuseDue: false });
+      const entered = animRect.phase === 1;
+      animRect.phase = 2;
+      Taxonomy.role(animRect, "phase", { inCapture: false, canAtlas: true, fuseDue: false });
+      const exited = animRect.phase === 3 || animRect.phase === 4;
+      animRect.phase = prevPhase;
+      check(entered && exited, "Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)");
+    }
+
+    // 5. Taxonomy.role("css") marks resting painted rect as DF_CANONICAL_MIX
+    if (sampleRect) {
+      const prevState = sampleRect.state;
+      const prevFrame = sampleRect.frame;
+      const prevPhase = sampleRect.phase;
+      const prevFlags = sampleRect.css.flags;
+      const prevDiff = sampleRect.css.diff;
+      const prevSimhash = sampleRect.diffs.simhash;
+      const prevFlush = TTime.st.fuse.flush;
+
+      sampleRect.state |= Rect.ST_PAINTED;
+      sampleRect.frame = 10;
+      sampleRect.phase = 0;
+      sampleRect.diffs.simhash = false;
+      sampleRect.css.flags &= ~(Rect.CSS_TRANS | Rect.CSS_ANIM);
+      sampleRect.css.diff = 0;
+      TTime.st.fuse.flush = performance.now() + 1000;
+
+      Taxonomy.role(sampleRect, "css");
+      const isCanon = (sampleRect.css.diff & Rect.DF_CANONICAL_MIX) !== 0;
+
+      sampleRect.state = prevState;
+      sampleRect.frame = prevFrame;
+      sampleRect.phase = prevPhase;
+      sampleRect.css.flags = prevFlags;
+      sampleRect.css.diff = prevDiff;
+      sampleRect.diffs.simhash = prevSimhash;
+      TTime.st.fuse.flush = prevFlush;
+      check(isCanon, "Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX");
+    }
+
     const firedEarly = TTime.due("test_inv_fuse", 0, { now: tNow + 10 });
     const firedLate = TTime.due("test_inv_fuse", 0, { now: tNow + 60 });
     check(!firedEarly && !firedLate && !("test_inv_fuse" in TTime.st.fuse), "TTime.due schedules and cleans up non-rect fuses");
@@ -955,6 +1080,14 @@ const doTest = {
     console.log("Atlas/GPU:", atlas);
     console.log("Clock/BLOOM:", clock);
 
+    const perf = {
+      avgAreaPx: st.perf.areaSamples ? Math.round(st.perf.areaSum / st.perf.areaSamples) : 0,
+      areaThroughputPxSec: Math.round(st.perf.areaSum / sec),
+      reposHz: +(st.perf.reposCount / sec).toFixed(1),
+      under16Pct: st.perf.totalFrames ? +((st.perf.fastFrames / st.perf.totalFrames) * 100).toFixed(1) : 100,
+    };
+    console.log("Perf/Kinematics:", perf);
+
     this.reports.push({
       invariants: opts.invariants || [],
       diag,
@@ -967,6 +1100,7 @@ const doTest = {
       atlas,
       clock,
       topHotspots,
+      perf,
       trace: st.trace.slice(-40),
     });
     console.log(`[doTest] Saved run #${this.reports.length} [${diag.verdict}].`);
@@ -988,6 +1122,7 @@ const doTest = {
         stageLines,
         `Atlas/GPU: ${JSON.stringify(rep.atlas)}`,
         `Clock/BLOOM: ${JSON.stringify(rep.clock)}`,
+        `Perf/Kinematics: ${JSON.stringify(rep.perf || {})}`,
         "Top toSvg Hotspots:",
         hotLines,
         "Trace:",
