@@ -1,247 +1,334 @@
-<section id="trifecta-grid" class="mp-allow" style="display: flex; flex-wrap: wrap; gap: 8px; font: 10px/1.2 monospace; color: #cbd5e1">
-  <div style="width: 100%; display: flex; justify-content: space-between; padding: 4px 8px; background: #0b1220; border: 1px solid #334155">
-    <strong style="color: #34d399">TRIFECTA TEST MATRIX: [ 1 CONTROL || 7 PATTERNS ]</strong>
-    <span id="tg-hud" style="color: #fbbf24">BOOTING</span>
-  </div>
+<style>
+  article {
+    position: relative;
+    aspect-ratio: 6/4;
+    min-height: 11em;
+    background: #0b1120;
+    border: 0.08em solid transparent;
+    border-radius: 0.35em;
+    overflow: hidden;
+  }
+</style>
+<section id="trifecta-grid" class="mp-allow" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(17em, 1fr)); gap: 0.75em">
+  <header class="mp-poster" style="grid-column: 1/-1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25em; padding: 0.5em 0.75em; background: #0f172a; border: 0.08em solid #1e293b; border-radius: 0.35em">
+    <strong style="font-size: 1.05em">Bloom Infect Taxonomy</strong>
+    <span id="tg-hud" style="font-size: 0.85em; color: #38bdf8">futurismA</span>
+  </header>
 
-  <article id="pat-control" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #475569"></article>
-  <article id="pat-stair" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #34d399"></article>
-  <article id="pat-scale" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #38bdf8"></article>
-  <article id="pat-square" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f59e0b"></article>
-  <article id="pat-invert" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #a855f7"></article>
-  <article id="pat-storm" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #f43f5e"></article>
-  <article id="pat-churn" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #14b8a6"></article>
-  <article id="pat-deep" class="mp-allow" style="position: relative; width: 240px; height: 190px; overflow: hidden; background: #06090f; border: 1px solid #eab308"></article>
+  <article id="pat-control" class="mp-allow" style="border-color: #334155"></article>
+  <article id="pat-stair" class="mp-allow" style="border-color: #0f766e"></article>
+  <article id="pat-scale" class="mp-allow" style="border-color: #0369a1"></article>
+  <article id="pat-square" class="mp-allow" style="border-color: #b45309"></article>
+  <article id="pat-invert" class="mp-allow" style="border-color: #6b21a8"></article>
+  <article id="pat-storm" class="mp-allow" style="border-color: #be123c"></article>
+  <article id="pat-churn" class="mp-allow" style="border-color: #0d9488"></article>
+  <article id="pat-deep" class="mp-allow" style="border-color: #a16207"></article>
 
-  <template>
-    <script>
-      //_THREE_
-      const { Props, Mod, TTime } = MP;
-      if (!signal || signal.aborted) return;
+  <article id="pat-trail" class="mp-allow" style="border-color: #0284c7"></article>
+  <article id="pat-slinky" class="mp-allow" style="border-color: #059669"></article>
+  <article id="pat-counter" class="mp-allow" style="border-color: #db2777"></article>
+  <article id="pat-vortex" class="mp-allow" style="border-color: #7c3aed"></article>
+  <article id="pat-wander" class="mp-allow" style="border-color: #ea580c"></article>
+  <article id="pat-neon" class="mp-allow" style="border-color: #65a30d"></article>
+  <article id="pat-zcorrupt" class="mp-allow" style="border-color: #dc2626"></article>
+</section>
 
-      let timer = 0;
-      let running = false;
-      const churnNodes = new Set();
+<template>
+  <script>
+    //_THREE_ patterns
+    const { Props, Mod, TTime } = MP;
+    if (!signal || signal.aborted) return;
 
-      const stop = () => {
-        running = false;
-        clearTimeout(timer);
-        timer = 0;
-        for (const el of churnNodes) el.remove();
-        churnNodes.clear();
+    let timer = 0;
+    let running = false;
+    const churnNodes = new Set();
+
+    const stop = () => {
+      running = false;
+      clearTimeout(timer);
+      timer = 0;
+      for (const el of churnNodes) el.remove();
+      churnNodes.clear();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
-      signal.addEventListener("abort", stop, { once: true });
+    }
 
-      function mulberry32(seed) {
-        let a = seed >>> 0;
-        return () => {
-          a = (a + 0x6d2b79f5) | 0;
-          let t = Math.imul(a ^ (a >>> 15), 1 | a);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
+    // Responsive <s<p<cc>>> Pattern Factory (contained inside parent bounds, zero overflow)
+    function createRig(host, { label, accent, seed = 1337, cols = 4, rows = 2, depth = 5, palette }) {
+      host.innerHTML = `<span class="mp-poster" style="position:absolute;left:0.4em;top:0.3em;font-size:0.75em;line-height:1.5;color:${accent};z-index:9;background:rgba(6,9,15,0.88);padding:0.1em 0.45em;border-radius:0.2em;">${label}</span>`;
+      const rand = mulberry32(seed);
+      const s = document.createElement("section");
+      s.className = "rig-s mp-allow";
+      s.style.cssText = `position:absolute;inset:1.85em 0.45em 0.45em 0.45em;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:0.4em;`;
 
-      // Reusable <s<p<cc>>> Pattern Factory
-      function createRig(host, { label, accent, seed = 1337, cols = 4, rows = 2, depth = 5, palette }) {
-        host.innerHTML = `<span class="mp-poster" style="position:absolute;left:5px;top:4px;color:${accent};z-index:9;background:rgba(6,9,15,0.75);padding:1px 4px;">${label}</span>`;
-        const rand = mulberry32(seed);
-        const s = document.createElement("section");
-        s.className = "rig-s mp-allow";
-        s.style.cssText = "position:absolute;left:8px;top:22px;width:224px;height:160px;";
+      const chains = [];
+      const stepEm = depth > 5 ? 0.11 : 0.16;
+      const trimEm = stepEm * 2;
 
-        const chains = [];
-        const cellW = Math.floor(220 / cols);
-        const cellH = Math.floor(156 / rows);
+      for (let idx = 0; idx < cols * rows; idx++) {
+        const baseAngle = -14 + idx * 4;
+        const col = palette[idx % palette.length];
 
-        for (let idx = 0; idx < cols * rows; idx++) {
-          const cx = (idx % cols) * cellW + 4;
-          const cy = Math.floor(idx / cols) * cellH + 4;
-          const baseAngle = -16 + idx * 4.5;
-          const col = palette[idx % palette.length];
+        const p = document.createElement("p");
+        p.className = "rig-p mp-allow";
+        p.style.cssText = `position:relative;margin:0;width:100%;height:100%;min-width:2em;min-height:2em;background:color-mix(in srgb,${col} 20%,#0b1120);border:0.1em solid ${col};box-sizing:border-box;transform-origin:center center;transform:rotate(${baseAngle.toFixed(1)}deg);`;
 
-          const p = document.createElement("p");
-          p.className = "rig-p mp-allow";
-          p.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cellW - 10}px;height:${cellH - 12}px;margin:0;border:1px solid ${col};transform-origin:center center;transform:rotate(${baseAngle.toFixed(1)}deg);`;
+        let parent = p;
+        const nodes = [p];
+        for (let d = 1; d < depth; d++) {
+          const isLeaf = d === depth - 1;
+          const cc = document.createElement("div");
+          cc.className = `rig-cc ${isLeaf ? "mp-poster" : "mp-allow"}`;
+          cc.style.cssText = [
+            "position:absolute",
+            `left:${stepEm}em`,
+            `top:${stepEm}em`,
+            `width:calc(100% - ${trimEm}em)`,
+            `height:calc(100% - ${trimEm}em)`,
+            `background:${isLeaf ? col : `color-mix(in srgb,${col} 26%,rgba(15,23,42,0.65))`}`,
+            `border:0.09em solid ${col}`,
+            "box-sizing:border-box",
+            "transform-origin:center center",
+          ].join(";");
 
-          let parent = p;
-          const nodes = [p];
-          for (let d = 1; d < depth; d++) {
-            const isLeaf = d === depth - 1;
-            const cc = document.createElement("div");
-            cc.className = `rig-cc ${isLeaf ? "mp-poster" : "mp-allow"}`;
-            const w = Math.max(10, cellW - 12 - d * 4);
-            const h = Math.max(8, cellH - 14 - d * 3);
-            cc.style.cssText = `position:absolute;left:3px;top:3px;width:${w}px;height:${h}px;background:${isLeaf ? col : "rgba(15,23,42,0.45)"};border:1px solid ${col};transform-origin:center center;`;
-
-            if (isLeaf) {
-              const tag = document.createElement("span");
-              tag.className = "rig-tag";
-              tag.textContent = `${idx}`;
-              tag.style.cssText = "display:block;font-size:8px;color:#fff;text-align:center;";
-              cc.appendChild(tag);
-            }
-
-            parent.appendChild(cc);
-            nodes.push(cc);
-            parent = cc;
+          if (isLeaf) {
+            const tag = document.createElement("span");
+            tag.className = "rig-tag";
+            tag.textContent = `${idx}`;
+            tag.style.cssText = "display:flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:1.5;font-size:0.75em;font-weight:bold;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.85);";
+            cc.appendChild(tag);
           }
 
-          s.appendChild(p);
-          chains.push({ idx, cx, cy, baseAngle, col, phase0: rand() * 6.28, nodes, tag: p.querySelector(".rig-tag") });
+          parent.appendChild(cc);
+          nodes.push(cc);
+          parent = cc;
         }
 
-        host.appendChild(s);
-        return chains;
+        s.appendChild(p);
+        chains.push({ idx, baseAngle, col, phase0: rand() * 6.28, nodes, tag: p.querySelector(".rig-tag") });
       }
 
-      return {
-        onAfterTree(grade, _omni, sig = signal) {
-          const grid = grade.el.querySelector("#trifecta-grid");
-          if (!grid || sig?.aborted) return;
+      host.appendChild(s);
+      return chains;
+    }
+    return {
+      onAfterTree(grade, _omni, sig = signal) {
+        const grid = grade.el.querySelector("#trifecta-grid");
+        if (!grid || sig?.aborted) return;
 
-          const hud = grid.querySelector("#tg-hud");
-          const hCtrl = grid.querySelector("#pat-control");
-          const hStair = grid.querySelector("#pat-stair");
-          const hScale = grid.querySelector("#pat-scale");
-          const hSquare = grid.querySelector("#pat-square");
-          const hInvert = grid.querySelector("#pat-invert");
-          const hStorm = grid.querySelector("#pat-storm");
-          const hChurn = grid.querySelector("#pat-churn");
-          const hDeep = grid.querySelector("#pat-deep");
+        const hud = grid.querySelector("#tg-hud");
+        const rigs = {
+          ctrl: createRig(grid.querySelector("#pat-control"), { label: "MP01: CONTROL", accent: "#94a3b8", seed: 101, palette: ["#334155", "#475569"] }),
+          stair: createRig(grid.querySelector("#pat-stair"), { label: "MP02: STAIRCASE", accent: "#34d399", seed: 202, palette: ["#0f766e", "#059669", "#10b981"] }),
+          scale: createRig(grid.querySelector("#pat-scale"), { label: "MP03: PULSED", accent: "#38bdf8", seed: 303, palette: ["#0369a1", "#0284c7", "#0ea5e9"] }),
+          square: createRig(grid.querySelector("#pat-square"), { label: "MP04: BLINK", accent: "#f59e0b", seed: 404, palette: ["#b45309", "#d97706", "#f59e0b"] }),
+          invert: createRig(grid.querySelector("#pat-invert"), { label: "MP05: MIRROR", accent: "#a855f7", seed: 505, palette: ["#6b21a8", "#7e22ce", "#9333ea"] }),
+          storm: createRig(grid.querySelector("#pat-storm"), { label: "MP06: PIVOT", accent: "#f43f5e", seed: 606, palette: ["#9f1239", "#be123c", "#e11d48"] }),
+          churn: createRig(grid.querySelector("#pat-churn"), { label: "MP07: DYNAMO", accent: "#14b8a6", seed: 707, cols: 4, rows: 2, depth: 3, palette: ["#0d9488", "#0f766e", "#115e59"] }),
+          deep: createRig(grid.querySelector("#pat-deep"), { label: "MP08: PARALLAX", accent: "#eab308", seed: 808, cols: 3, rows: 2, depth: 8, palette: ["#854d0e", "#a16207", "#ca8a04"] }),
+          trail: createRig(grid.querySelector("#pat-trail"), { label: "MP09: TRAILS", accent: "#38bdf8", seed: 909, cols: 3, rows: 2, depth: 6, palette: ["#0284c7", "#0ea5e9", "#7dd3fc"] }),
+          slinky: createRig(grid.querySelector("#pat-slinky"), { label: "MP10: SLINKY", accent: "#10b981", seed: 1010, cols: 3, rows: 2, depth: 6, palette: ["#047857", "#059669", "#34d399"] }),
+          counter: createRig(grid.querySelector("#pat-counter"), { label: "MP11: COUNTER", accent: "#f472b6", seed: 1111, cols: 4, rows: 2, depth: 5, palette: ["#9d174d", "#be185d", "#db2777"] }),
+          vortex: createRig(grid.querySelector("#pat-vortex"), { label: "MP12: VORTEX", accent: "#a78bfa", seed: 1212, cols: 3, rows: 2, depth: 6, palette: ["#5b21b6", "#6d28d9", "#8b5cf6"] }),
+          wander: createRig(grid.querySelector("#pat-wander"), { label: "MP13: WANDER", accent: "#fb923c", seed: 1313, cols: 4, rows: 2, depth: 4, palette: ["#9a3412", "#c2410c", "#ea580c"] }),
+          neon: createRig(grid.querySelector("#pat-neon"), { label: "MP14: GLITCH", accent: "#a3e635", seed: 1414, cols: 4, rows: 2, depth: 4, palette: ["#3f6212", "#4d7c0f", "#84cc16"] }),
+          zcorrupt: createRig(grid.querySelector("#pat-zcorrupt"), { label: "MP15: ZFIGHT", accent: "#f87171", seed: 1515, cols: 4, rows: 2, depth: 5, palette: ["#991b1b", "#b91c1c", "#ef4444"] }),
+        };
 
-          createRig(hCtrl, { label: "P0: CONTROL (REST)", accent: "#94a3b8", seed: 101, palette: ["#334155", "#475569"] });
-          const rStair = createRig(hStair, { label: "P1: STAIRCASE {P,R}", accent: "#34d399", seed: 202, palette: ["#0f766e", "#059669", "#10b981"] });
-          const rScale = createRig(hScale, { label: "P2: SCALE PULSE + 2x*.5", accent: "#38bdf8", seed: 303, palette: ["#0369a1", "#0284c7", "#0ea5e9"] });
-          const rSquare = createRig(hSquare, { label: "P3: SQUARE WAVE {VIS,BG}", accent: "#f59e0b", seed: 404, palette: ["#b45309", "#d97706", "#f59e0b"] });
-          const rInvert = createRig(hInvert, { label: "P4: INVERT & DUE UNSET", accent: "#a855f7", seed: 505, palette: ["#6b21a8", "#7e22ce", "#9333ea"] });
-          const rStorm = createRig(hStorm, { label: "P5: FULL STORM MIX", accent: "#f43f5e", seed: 606, palette: ["#9f1239", "#be123c", "#e11d48"] });
-          const rChurn = createRig(hChurn, { label: "P6: SPAWN / REVOKE CHURN", accent: "#14b8a6", seed: 707, cols: 4, rows: 1, depth: 3, palette: ["#0d9488", "#0f766e"] });
-          const rDeep = createRig(hDeep, { label: "P7: 8-DEPTH PARALLAX", accent: "#eab308", seed: 808, cols: 3, rows: 2, depth: 8, palette: ["#854d0e", "#a16207", "#ca8a04"] });
+        grid.querySelectorAll("article").forEach((h) => Mod.view.add(h, { grade }));
 
-          for (const h of [hCtrl, hStair, hScale, hSquare, hInvert, hStorm, hChurn, hDeep]) {
-            Mod.view.add(h, { grade });
-          }
+        const rand = mulberry32(2026);
+        const waves = [
+          { name: "futurismA_warmup", spanMs: 3000, stepMs: 140, rate: 0.6 },
+          { name: "futurismB_surge", spanMs: 3000, stepMs: 75, rate: 1.4 },
+          { name: "futurismC_plateau", spanMs: 3000, stepMs: 180, rate: 0.4 },
+          { name: "futurismD_overdrive", spanMs: 3000, stepMs: 65, rate: 1.8 },
+        ];
 
-          const waves = [
-            { name: "futurismA_warmup", spanMs: 3000, stepMs: 140, rate: 0.6 },
-            { name: "futurismB_surge", spanMs: 3000, stepMs: 75, rate: 1.4 },
-            { name: "futurismC_plateau", spanMs: 3000, stepMs: 180, rate: 0.4 },
-            { name: "futurismD_overdrive", spanMs: 3000, stepMs: 65, rate: 1.8 },
-          ];
+        running = true;
+        let t = 0,
+          wIdx = 0,
+          wEnd = 0;
+        const nextWave = (now) => {
+          const w = waves[wIdx % waves.length];
+          grid.className = `mp-allow ${w.name}`;
+          hud.textContent = `${w.name} (${w.stepMs}ms)`;
+          window.doTest?.markWave?.(w.name);
+          wEnd = now + w.spanMs;
+          wIdx++;
+          return w;
+        };
+        let curW = nextWave(performance.now());
 
-          running = true;
-          let t = 0;
-          let wIdx = 0;
-          let wEnd = 0;
+        function step() {
+          if (!running || sig?.aborted || grade.batch !== Props.batch) return;
+          const now = performance.now();
+          if (now >= wEnd) curW = nextWave(now);
 
-          function nextWave(now) {
-            const w = waves[wIdx % waves.length];
-            grid.className = `mp-allow ${w.name}`;
-            hud.textContent = `${w.name} (${w.stepMs}ms)`;
-            window.doTest?.markWave?.(w.name);
-            wEnd = now + w.spanMs;
-            wIdx++;
-            return w;
-          }
+          const tick = t++;
+          const sq = Math.floor(tick / 4) % 2 === 0;
 
-          let curW = nextWave(performance.now());
+          // MP02: STAIRCASE
+          rigs.stair.forEach((ch) => {
+            const ph = tick * 0.22 * curW.rate + ch.phase0;
+            ch.nodes[0].style.transform = `translate(${(Math.sin(ph) * 0.45).toFixed(2)}em,${(Math.cos(ph * 0.8) * 0.3).toFixed(2)}em) rotate(${(ch.baseAngle + Math.sin(ph) * 26).toFixed(1)}deg)`;
+          });
 
-          function step() {
-            if (!running || sig?.aborted || grade.batch !== Props.batch) return;
-            const now = performance.now();
-            if (now >= wEnd) curW = nextWave(now);
+          // MP03: PULSED
+          rigs.scale.forEach((ch, i) => {
+            const ph = tick * 0.28 * curW.rate + i * 0.65;
+            const sOuter = +(1.0 + Math.sin(ph) * 0.35).toFixed(3);
+            ch.nodes[0].style.transform = `rotate(${ch.baseAngle.toFixed(1)}deg) scale(${sOuter})`;
+            ch.nodes[1].style.transform = "scale(2)";
+            ch.nodes[2].style.transform = "scale(0.5)";
+          });
 
-            const tick = t++;
-            const sq = Math.floor(tick / 4) % 2 === 0;
+          // MP04: BLINK
+          rigs.square.forEach((ch, i) => {
+            const on = (i + (sq ? 0 : 1)) % 2 === 0;
+            const leaf = ch.nodes[4];
+            leaf.style.backgroundColor = on ? "#34d399" : ch.col;
+            leaf.style.visibility = !sq && i % 4 === 0 ? "hidden" : "visible";
+          });
 
-            // P1: Descending Staircase {position, rotate}
-            for (let i = 0; i < rStair.length; i++) {
-              const ch = rStair[i];
-              const ph = tick * 0.22 * curW.rate + ch.phase0;
-              ch.nodes[0].style.left = `${ch.cx + Math.round(Math.sin(ph) * 10)}px`;
-              ch.nodes[0].style.top = `${ch.cy + Math.round(Math.cos(ph * 0.8) * 6)}px`;
-              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 28).toFixed(1)}deg)`;
-            }
-
-            // P2: Visible Scale Pulse (0.5x <-> 1.60x) + Cancelling 200% * 50% Pair
-            for (let i = 0; i < rScale.length; i++) {
-              const ch = rScale[i];
-              const ph = tick * 0.28 * curW.rate + i * 0.65;
-              const sOuter = +(1.05 + Math.sin(ph) * 0.55).toFixed(3);
-              ch.nodes[0].style.transform = `rotate(${ch.baseAngle.toFixed(1)}deg) scale(${sOuter})`;
-              ch.nodes[1].style.transform = "scale(2)";
-              ch.nodes[2].style.transform = "scale(0.5)";
-            }
-
-            // P3: Square Wave {visibility, backgroundColor} + BROWN Descendant Infection
-            for (let i = 0; i < rSquare.length; i++) {
-              const ch = rSquare[i];
-              const on = (i + (sq ? 0 : 1)) % 2 === 0;
+          // MP05: MIRROR
+          rigs.invert.forEach((ch, i) => {
+            const sign = (i + (sq ? 0 : 1)) % 2 === 0 ? 1 : -1;
+            ch.nodes[0].style.transform = `rotate(${(ch.baseAngle * sign * 1.5).toFixed(1)}deg)`;
+            if (tick % 8 === i) {
               const leaf = ch.nodes[4];
-              leaf.style.backgroundColor = on ? "#34d399" : ch.col;
-              leaf.style.visibility = !sq && i % 4 === 0 ? "hidden" : "visible";
-              if (ch.tag) ch.tag.style.backgroundColor = on ? "#05080f" : "transparent";
+              leaf.classList.add("mp-diff");
+              const r = grade.rects.get(leaf.dataset.idx);
+              if (r) TTime.due(r.idx, 240, { flush: true, fn: () => leaf.classList.remove("mp-diff") });
             }
+          });
 
-            // P4: Mirror Invert & TTime.due Timed Unset
-            for (let i = 0; i < rInvert.length; i++) {
-              const ch = rInvert[i];
-              const sign = (i + (sq ? 0 : 1)) % 2 === 0 ? 1 : -1;
-              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle * sign * 1.6).toFixed(1)}deg)`;
-              if (tick % 8 === i) {
-                const leaf = ch.nodes[4];
-                leaf.classList.add("mp-diff");
-                const r = grade.rects.get(leaf.dataset.idx);
-                if (r) {
-                  TTime.due(r.idx, 240, {
-                    flush: true,
-                    fn: () => leaf.classList.remove("mp-diff"),
-                  });
-                }
-              }
-            }
-            // P5: Full Combined Storm
-            for (let i = 0; i < rStorm.length; i++) {
-              const ch = rStorm[i];
-              const ph = tick * 0.32 * curW.rate + ch.phase0;
-              const sc = +(1.0 + Math.cos(ph) * 0.45).toFixed(3);
-              ch.nodes[0].style.left = `${ch.cx + Math.round(Math.sin(ph) * 9)}px`;
-              ch.nodes[0].style.transform = `rotate(${(ch.baseAngle + Math.sin(ph) * 40).toFixed(1)}deg) scale(${sc})`;
-              ch.nodes[4].style.backgroundColor = sq && i % 2 === 0 ? "#fbbf24" : ch.col;
-            }
-            // P6: Dynamic Spawn / Revoke Churn (tests atlas mm.free + simhash pool churn)
-            if (tick % 3 === 0 && churnNodes.size < 16) {
-              const b = document.createElement("span");
-              const bucket = tick % 4;
-              b.className = "mp-poster";
-              b.textContent = `R${bucket}`;
-              b.style.cssText = `position:absolute;left:${12 + (tick % 7) * 28}px;top:${92 + (tick % 3) * 24}px;width:24px;height:18px;background:#0d9488;color:#fff;text-align:center;font-size:9px;`;
-              hChurn.appendChild(b);
-              churnNodes.add(b);
-              Mod.view.add(b, { grade });
-              TTime.due(`churn_${tick}`, 750, {
-                flush: true,
-                fn: () => {
-                  b.remove();
-                  churnNodes.delete(b);
-                },
-              });
-            }
-            // P7: 8-Depth Opposing Parallax Cascade
-            for (let i = 0; i < rDeep.length; i++) {
-              const ch = rDeep[i];
-              const ph = tick * 0.25 * curW.rate + i;
-              const shift = Math.round(Math.sin(ph) * 6);
-              ch.nodes[0].style.transform = `translateX(${shift}px) rotate(${(ch.baseAngle + shift * 2).toFixed(1)}deg)`;
-              ch.nodes[3].style.transform = `translateX(${-shift}px) rotate(${(-shift * 2).toFixed(1)}deg)`;
-            }
-            timer = setTimeout(step, curW.stepMs);
+          // MP06: PIVOT
+          rigs.storm.forEach((ch, i) => {
+            const ph = tick * 0.32 * curW.rate + ch.phase0;
+            const sc = +(0.95 + Math.cos(ph) * 0.3).toFixed(3);
+            ch.nodes[0].style.transform = `translateX(${(Math.sin(ph) * 0.35).toFixed(2)}em) rotate(${(ch.baseAngle + Math.sin(ph) * 36).toFixed(1)}deg) scale(${sc})`;
+            ch.nodes[4].style.backgroundColor = sq && i % 2 === 0 ? "#fbbf24" : ch.col;
+          });
+
+          // MP07: DYNAMO (dynamic spawn/revoke positioned inside the 8 grid cells)
+          if (tick % 2 === 0 && churnNodes.size < 16) {
+            const slot = rigs.churn[(tick / 2 + ((rand() * 8) | 0)) % rigs.churn.length];
+            const hostCell = slot.nodes[1];
+            const b = document.createElement("span");
+            b.className = "mp-poster";
+            b.textContent = `R${slot.idx}`;
+            const ox = +(rand() * 0.5 - 0.25).toFixed(2);
+            const oy = +(rand() * 0.5 - 0.25).toFixed(2);
+            b.style.cssText = `position:absolute;inset:0.25em;transform:translate(${ox}em,${oy}em);display:flex;align-items:center;justify-content:center;background:#14b8a6;color:#fff;font-size:0.75em;line-height:1.5;font-weight:bold;border-radius:0.2em;z-index:5;`;
+            hostCell.appendChild(b);
+            churnNodes.add(b);
+            Mod.view.add(b, { grade });
+            TTime.due(`churn_${tick}`, 750, {
+              flush: true,
+              fn: () => {
+                b.remove();
+                churnNodes.delete(b);
+              },
+            });
           }
-          step();
-        },
-        unload: stop,
-      };
-    </script>
-  </template>
-</section>
+
+          // MP08: PARALLAX
+          rigs.deep.forEach((ch, i) => {
+            const ph = tick * 0.25 * curW.rate + i;
+            const shift = +(Math.sin(ph) * 0.3).toFixed(2);
+            ch.nodes[0].style.transform = `translateX(${shift}em) rotate(${(ch.baseAngle + shift * 22).toFixed(1)}deg)`;
+            ch.nodes[3].style.transform = `translateX(${-shift}em) rotate(${(-shift * 22).toFixed(1)}deg)`;
+          });
+
+          // MP09: TRAILS (readable leaf numbers with staggered ghost layers)
+          rigs.trail.forEach((ch, i) => {
+            const last = ch.nodes.length - 1;
+            ch.nodes.forEach((n, d) => {
+              const lag = tick * 0.3 * curW.rate - d * 0.55 + i * 0.4;
+              n.style.transform = `translate(${(Math.sin(lag) * 0.3).toFixed(2)}em,${(Math.cos(lag) * 0.2).toFixed(2)}em) rotate(${(Math.sin(lag) * 16).toFixed(1)}deg)`;
+              n.style.opacity = d === last ? "1" : (0.85 - d * 0.08).toFixed(2);
+            });
+          });
+
+          // MP10: SLINKY
+          rigs.slinky.forEach((ch, i) => {
+            const stretch = 0.5 + 0.5 * Math.sin(tick * 0.26 * curW.rate + i);
+            ch.nodes.forEach((n, d) => {
+              if (d === 0) return;
+              n.style.transform = `translate(${(stretch * 0.24).toFixed(2)}em,${(stretch * 0.16).toFixed(2)}em) scale(${(1 + stretch * 0.08).toFixed(3)})`;
+              n.style.opacity = Math.max(0.35, 1 - stretch * d * 0.11).toFixed(2);
+            });
+          });
+
+          // MP11: COUNTER
+          rigs.counter.forEach((ch, i) => {
+            const ph = tick * 0.24 * curW.rate + ch.phase0;
+            const pAng = Math.sin(ph) * 28;
+            const spinBurst = (tick + i * 5) % 16 < 3 ? (tick % 4) * 90 : 0;
+            ch.nodes[0].style.transform = `translateX(${(Math.sin(ph) * 0.32).toFixed(2)}em) rotate(${pAng.toFixed(1)}deg)`;
+            ch.nodes[2].style.transform = `translateX(${(-Math.sin(ph) * 0.42).toFixed(2)}em) rotate(${(-pAng * 1.5).toFixed(1)}deg)`;
+            ch.nodes[4].style.transform = `rotate(${spinBurst}deg) scale(${spinBurst ? 1.15 : 1})`;
+          });
+
+          // MP12: VORTEX
+          rigs.vortex.forEach((ch, i) => {
+            const base = (tick * 9 * curW.rate + i * 45) % 360;
+            ch.nodes.forEach((n, d) => {
+              const r = 0.06 * d;
+              const a = ((base + d * 28) * Math.PI) / 180;
+              n.style.transform = `translate(${(Math.cos(a) * r).toFixed(2)}em,${(Math.sin(a) * r).toFixed(2)}em) rotate(${(base + d * 22).toFixed(1)}deg)`;
+            });
+          });
+
+          // MP13: WANDER (locomotive crank-and-piston: extend -> rotate -> retract)
+          rigs.wander.forEach((ch, i) => {
+            const ph = tick * 0.34 * curW.rate + i * 0.78;
+            const stroke = Math.sin(ph);
+            const crank = Math.cos(ph) * 24;
+            const compress = +(1 - Math.abs(stroke) * 0.14).toFixed(3);
+            ch.nodes[1].style.transform = `translateX(${(stroke * 0.38).toFixed(2)}em) rotate(${crank.toFixed(1)}deg)`;
+            ch.nodes[2].style.transform = `translateX(${(stroke * 0.3).toFixed(2)}em) rotate(${(-crank * 1.4).toFixed(1)}deg) scaleX(${compress})`;
+            ch.nodes[3].style.transform = `translateX(${(stroke * 0.22).toFixed(2)}em) rotate(${(crank * 0.8).toFixed(1)}deg)`;
+          });
+
+          // MP14: GLITCH (minor sweep of border opacity + fluorescent flicker)
+          rigs.neon.forEach((ch, i) => {
+            const sweep = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tick * 0.45 * curW.rate + i * 0.9));
+            ch.nodes.forEach((n, d) => {
+              const alpha = Math.max(0.15, Math.min(1, sweep - d * 0.12)).toFixed(2);
+              n.style.borderColor = `rgba(163, 230, 53, ${alpha})`;
+            });
+            const leaf = ch.nodes[3];
+            const buzz = rand();
+            leaf.style.opacity = buzz > 0.35 ? "0.95" : "0.4";
+          });
+
+          // MP15: ZFIGHT (active z-index rotation across positioned layers)
+          if (tick % 12 === 0) {
+            const stepZ = (tick / 12) | 0;
+            rigs.zcorrupt.forEach((ch, i) => {
+              ch.nodes.forEach((n, d) => {
+                const z = ((stepZ + i * 2 + d * 3) % 9) - 2;
+                n.style.zIndex = String(z);
+              });
+            });
+          }
+
+          timer = setTimeout(step, curW.stepMs);
+        }
+        step();
+      },
+      unload: stop,
+    };
+  </script>
+</template>

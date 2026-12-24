@@ -148,8 +148,8 @@ description: "Update summaries and backlog"
       - MAX_IN_FLIGHT: step.quality/dpr, queue.length/(inFovea ? 1 : elsMax) > 0.5, (fov.basis,atlas[size,cells])
     - [-] TTime.st: [subsub,pingpong] best unit(s)
     - [ ] test with larger atlas.size (>10% canvas)
-  - [ ] Audit EVERYTHING: Mod.view, mmFull, step.sync>step.rate>step.atlas/step.transforms
-  - [ ] BLOOM: v1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program?
+  - [x] Audit EVERYTHING: Mod.view, mmFull, step.sync>step.rate>step.atlas/step.transforms
+  - [x] BLOOM: v1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program?
     - [ ] Augment/extend mixins (unset the PAINT/RECT/? trifecta) for ST*PureScroll ST_Box90 ST_RefCyclic ST_RefFovea ST_CorruptX ST_MatureTTL ST_Cadence ST* ... but we maintained that having ux.u VALUES not 1-state BINARIES was more critical.
   - Misc Bug
     - [x] black flash on pageload/resize
@@ -157,5 +157,9 @@ description: "Update summaries and backlog"
     - [x] AmmoJS world-step from ~60hz frame idempotent {signal}
     - [x] curve skew
     - [x] hide object meta lightmap.json
-    - [ ] geometry updates outside infovea at FULL SPEED 100% TIME
+    - [x] geometry updates outside inFovea at FULL SPEED 100% TIME
     - [ ] rotated menus are BLOOM=RED again
+    - rect.z conform to adjacent increment / range limit [-9 ... ~treeDeep+0.001n ... 9]
+      - [ ] treeSet (append from grade) depth/zSlot: audit continuity from expected (sibling)
+      - [ ] box>transform: z+inc consistent adjacent "stencil-thin" increment fix
+      - [ ] box>transform: pure rect.z (no range limit to flatten, possibly {opt.zScale=Infinity||data-z})

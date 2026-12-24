@@ -85,7 +85,7 @@ const Precept = Object.seal({
       oMutate: null,
       key(rect, mip) {
         const el = rect.el;
-        if (!el || rect.minor === "native") return "";
+        if (!el || rect.major !== "atlas") return "";
         if (/^(INPUT|TEXTAREA|SELECT|OPTION|IMG|CANVAS|VIDEO)$/.test(el.tagName)) return "";
         if (rect.css.diff & Rect.DF_PHASE || rect.diffs.simhash) return "";
 
@@ -136,7 +136,7 @@ const Precept = Object.seal({
       text = scriptNode ? scriptNode.textContent : node.textContent;
       if (!grade || !text || !text.includes("//_THREE_")) return;
 
-      console.log("%c#comment: " + text.trim().substr(0, 16), "color: #fff; background-color: #444;");
+      console.log("%cparse: " + text.trimStart().split(/\r?\n/)[0], "color: #fff; background-color: #444;");
 
       const key = `foreign_${this.simhash(text)}`;
       if (Props.cache.has(key)) return;
@@ -389,7 +389,7 @@ const View = Object.freeze(
         Props.gui = new GUI();
         Props.gui.domElement.classList.add("mp-native");
 
-        const fps = 1 / 60;
+        const fps = 1000 / 60;
         const ms = [0, fps / 4, fps / 2, fps, fps * 2, fps * 4, 125, 250, 333.3333, 500, 1000].map((n) => +n.toFixed(4));
         const params = {
           request: [["xml_suite.html", "xml_game.html", "xml_slide.html", "xml_physic.html", "xml_emit.html"]],
@@ -916,12 +916,11 @@ const Mod = {
       this.treeDeep(grade, opts);
       this.treeSort(grade, opts);
 
-      TTime.reset();
-
       if ("grade" in opts) {
         grade.major.queue.add("append");
         Mod.step.sync(grade, "append");
       } else {
+        TTime.reset();
         Mod.step.sync(grade);
       }
 
@@ -1398,7 +1397,7 @@ const Mod = {
           }
           //const hasTween = Utils.diffs("tween", { rect });
           const isAnim = (rCss.flags & Rect.CSS_ANIM) !== 0;
-          const priority = isAnim || rCss.diff & Rect.DF_PHASE || prevPhase || rDiffs.simhash;
+          const priority = isAnim || (rCss.diff & Rect.DF_PHASE) !== 0 || prevPhase || Boolean(rDiffs.simhash);
           ux.o = priority ? ux.i + 1 : 0;
           if (rCss.style.none && (ux.o || rCss.diff & Rect.DF_PHASE)) {
             rCss.style = window.getComputedStyle(rect.el);
@@ -1608,6 +1607,7 @@ const Mod = {
           }
 
           rCss.diff = diff;
+          if (diff && ux.i && !ux.o) ux.o = ux.i + 1;
           //entry.hasTween = Boolean(hasTween || diff & Rect.DF_TWEEN);
           entry.hasTween = Boolean(isAnim || diff & Rect.DF_TWEEN);
 
@@ -2146,7 +2146,7 @@ const Mod = {
                 const isAnim = st.animationName !== "none" && st.animationPlayState === "running";
                 const isPseudo = node_capt.el.matches(":hover, :active, :focus");
 
-                if (rect.diffs.simhash || isAnim || isPseudo) {
+                if (rect.diffs.simhash || isPseudo || (isAnim && TTime.st.pingpong)) {
                   const push_back = grade.rects.get(node_capt.push_back);
                   const energyOk = TTime.quality > 0.33 && Boolean(TTime.st.fuse.flush);
                   push_back.css.diff |= Rect.DF_TWEEN;
@@ -2204,6 +2204,10 @@ const Mod = {
       const totalBatch = candidates.length;
       for (let c = 0; c < totalBatch; c++) {
         const { rect } = candidates[c];
+        if (!(rect.state & Rect.ST_FOVEA) && rect.state & Rect.ST_PAINTED) {
+          rect.state &= ~Rect.ST_REQUEUE;
+          continue;
+        }
         if (drain.active >= MAX_IN_FLIGHT) {
           rect.state |= Rect.ST_REQUEUE;
           drain.queue.add(rect.idx);
@@ -2455,8 +2459,9 @@ const Mod = {
         //TTime.st.pingpong?
         if (paint && !isAtlas) continue;
 
-        const rate = bprop(rect); //|| rect.minor === "wire";
+        let rate = bprop(rect); //|| rect.minor === "wire";
         const inPolar = (rect.state & Rect.ST_FOVEA) !== 0; // bleed+0.5 makes safe area
+        rate &&= inPolar || (TTime.quality > 0.75 ? TTime.st.pingpong : !TTime.st.fuse.flush);
 
         if (!isAtlas) {
           //
@@ -2528,7 +2533,7 @@ const Mod = {
           // Update major.atlas (shader) instance
           const i = count++;
           let box;
-          if (rate || inPolar) {
+          if (rate) {
             box = Mod.set.box(rect, { frame: frame, i: i });
             if (box && box !== Bloom.SKIP_XFORM) {
               instanced.setMatrixAt(i, box.matrix);
@@ -2714,7 +2719,7 @@ class Grade {
   elsMax = 0; // all data-idx
   elsMin = 0; // viewed rects
   group = new THREE.Group(); // isolate
-  inPolar = 4; // view threshold
+  inPolar = Props.opt.inPolar; // view threshold
   // sets and subsets
   hasCSS3D = false;
   major = { atlas: new Set(), other: new Set(), queue: new Set(), revoke: new Set(), text: new WeakMap(), scripts: [] };
@@ -2909,9 +2914,9 @@ class Rect {
     const st = this.state;
     const isRequeue = (st & Rect.ST_REQUEUE) !== 0;
     const isPhase = (this.css.diff & Rect.DF_PHASE) !== 0;
-    const hasAnimTick = (this.css.flags & Rect.CSS_ANIM) !== 0 && TTime.st.pingpong;
+    const hasAnimTick = ((this.css.flags & Rect.CSS_ANIM) !== 0 || this.ux.o > 0) && TTime.st.pingpong;
     const hasRaster = (this.css.diff & Rect.DF_RASTER) !== 0 || hasAnimTick;
-    const hasDelta = isRequeue || hasRaster || this.ux.o > 0;
+    const hasDelta = isRequeue || hasRaster;
 
     if (st & Rect.ST_DIRTY) {
       if (hasDelta) this.state |= Rect.ST_REQUEUE;

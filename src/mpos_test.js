@@ -1,7 +1,7 @@
 //
 /**
  *
- * CHUNK #1
+ * CHUNK #1 of 11 — mpos_test.js
  *
  */
 //
@@ -10,10 +10,9 @@ import * as THREE from "three/webgpu";
 import { Mod, UX, Props, Rect, Assets, TTime, Bloom, Utils } from "./mpos.js";
 
 const KEYS = ["sync", "rate", "css", "atlas", "transforms", "box", "render"];
-const TEMPLATES = ["xml_suite.html", "xml_game.html", "xml_slide.html", "xml_physic.html", "xml_emit.html"];
 
-function mulberry32(seed = 1337) {
-  let a = seed >>> 0;
+function mulberry32(seed = 100) {
+  let a = (seed + 1) >>> 0;
   return function () {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
@@ -37,6 +36,13 @@ function formatEstStamp(date = new Date()) {
   const get = (t) => parts.find((p) => p.type === t)?.value || "";
   return `${get("year")}${get("month")}${get("day")}_${get("hour")}${get("minute")}${get("timeZoneName")}`;
 }
+//
+/**
+ *
+ * CHUNK #2 of 11 — mpos_test.js
+ *
+ */
+//
 
 const mkStats = () => {
   const z = () => Object.fromEntries(KEYS.map((k) => [k, 0]));
@@ -70,6 +76,7 @@ const mkStats = () => {
       decodeMs: 0,
       decodeMaxMs: 0,
       svgDispatches: 0,
+      simhashHits: 0,
     },
     gpu: {
       boxUp: 0,
@@ -93,6 +100,13 @@ let origFocus = null;
 let hookedRenderer = null;
 let origToSvg = null;
 let origDesc = null;
+//
+/**
+ *
+ * CHUNK #3 of 11 — mpos_test.js
+ *
+ */
+//
 
 function pushTrace(tag, detail = "") {
   const dt = +(performance.now() - st.t0).toFixed(1);
@@ -129,6 +143,13 @@ function restoreToSvg() {
   origToSvg = null;
   origDesc = null;
 }
+//
+/**
+ *
+ * CHUNK #4 of 11 — mpos_test.js
+ *
+ */
+//
 
 function sample(elap, k) {
   const g = Props.grade;
@@ -175,6 +196,13 @@ function sample(elap, k) {
     st.atl.up += Math.max(1, vt - st.atl.vTex);
     st.atl.vTex = vt;
   }
+  //
+  /**
+   *
+   * CHUNK #5 of 11 — mpos_test.js
+   *
+   */
+  //
 
   const now = performance.now();
   let key = 0,
@@ -196,6 +224,7 @@ function sample(elap, k) {
       st.dirtyT0.delete(r.idx);
       continue;
     }
+    if (r.css?.simhash || r.diffs?.simhash) st.atl.simhashHits++;
     if (r.state & Rect.ST_KEYED) key++;
     if (r.major === "atlas") {
       if (r.uv?.mip) tot++;
@@ -212,7 +241,6 @@ function sample(elap, k) {
           if (dt > st.atl.decodeMaxMs) st.atl.decodeMaxMs = dt;
         }
       }
-
       if (r.state & Rect.ST_CELL) alloc++;
       if (isPainted) paint++;
       if (isDirty) dirty++;
@@ -235,20 +263,7 @@ function sample(elap, k) {
     }
   }
 
-  st.atl = {
-    ...st.atl,
-    tot,
-    key,
-    alloc,
-    paint,
-    dirty,
-    rev,
-    trim,
-    bleed,
-    lod,
-    mips,
-    shared: `${pools} pools / ${saved} saved`,
-  };
+  st.atl = { ...st.atl, tot, key, alloc, paint, dirty, rev, trim, bleed, lod, mips, shared: `${pools} pools / ${saved} saved` };
   if (k === "rate") for (let i = 0; i < 4; i++) st.bloom[i] += bl[i];
   if (paint > 0 && st.firstMs === null) {
     st.firstMs = elap;
@@ -276,16 +291,18 @@ function wrap(obj, k) {
   };
   obj[k] = Object.assign(fn, orig[k]);
 }
+//
+/**
+ *
+ * CHUNK #6 of 11 — mpos_test.js
+ *
+ */
+//
 
-const PRESETS = {
-  "Test A: 60Hz (no bloom)": { delay: 16.6667, bloom: false, reload: false, lag: false, flood: 0 },
-  "Test B: 125ms + BLOOM": { delay: 125, bloom: true, reload: false, lag: false, flood: 0 },
-  "Test C: 500ms Cold Reload": { delay: 500, bloom: false, reload: true, lag: false, flood: 0 },
-  "Test D: #lag Flood (8s)": { delay: 16.6667, bloom: false, reload: false, lag: true, flood: 0, durationMs: 8000 },
-  "Test E: Dynamic Flood (500)": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 500, durationMs: 5000 },
-  "Test F: 120Hz Stress": { delay: 8.3333, bloom: true, reload: false, lag: false, flood: 0, durationMs: 4000 },
-  "Test G: Loader Stress": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 0, loaders: 24, durationMs: 5000 },
-  "Test H: Factory Robot Chaos": { delay: 16.6667, bloom: true, reload: false, lag: false, flood: 0, chaosRobot: true, durationMs: 12000 },
+const RATE_PRESETS = {
+  hz30: { label: "30hz cold reload", delay: 33.3333, reload: true },
+  hz60: { label: "60hz baseline", delay: 16.6667, reload: false },
+  hz240: { label: "240hz stress", delay: 4.1667, reload: false },
 };
 
 const doTest = {
@@ -293,31 +310,19 @@ const doTest = {
   guiFolder: null,
   reports: [],
   chaosTimer: null,
+  floodTimer: null,
   ui: {
-    template: "xml_suite.html",
-    preset: "Test A: 60Hz (no bloom)",
-    durationMs: 15000,
-    chaos: true,
-    seed: 1337,
-    blurProof: true,
-    audit: () => doTest.invariants(),
-    run: () =>
-      doTest.battery({
-        template: doTest.ui.template,
-        durationMs: doTest.ui.durationMs,
-        ...PRESETS[doTest.ui.preset],
-        chaos: doTest.ui.chaos,
-        seed: doTest.ui.seed,
-      }),
-    runAllTemplates: () => doTest.suite(),
-    downloadLog: () => doTest.downloadLog(),
-    copy: () => doTest.copy(),
-    clear: () => {
-      doTest.reports.length = 0;
-      document.getElementById("mp-flood-host")?.remove();
-      document.getElementById("mp-loader-host")?.remove();
-      console.log("[doTest] Cleared saved runs.");
-    },
+    all: true,
+    hz30: true,
+    hz60: true,
+    hz240: true,
+    flood: true,
+    loaders: true,
+    durationMs: 10000,
+    chaos: false,
+    seed: 100,
+    run: () => doTest.execute(),
+    getLog: () => doTest.getLog(),
   },
   get stats() {
     return st;
@@ -325,30 +330,6 @@ const doTest = {
   bumpTexUpload() {
     st.atl.up++;
   },
-    waveSnap: null,
-  markWave(label) {
-    const [bNone, bGreen, bRed, bBrown] = st.bloom;
-    const cur = {
-      t: performance.now(),
-      svg: st.atl.svgDispatches,
-      sync: st.calls.sync,
-      none: bNone,
-      green: bGreen,
-      red: bRed,
-      brown: bBrown,
-    };
-    const prev = this.waveSnap;
-    this.waveSnap = cur;
-    if (prev) {
-      const dt = Math.max(1, cur.t - prev.t);
-      const detail = `${label} (${dt.toFixed(0)}ms) dSvg=${cur.svg - prev.svg} dBloom=[N:${cur.none - prev.none} G:${cur.green - prev.green} R:${cur.red - prev.red} B:${cur.brown - prev.brown}]`;
-      pushTrace("wave", detail);
-      console.log("[WAVE]", detail);
-    } else {
-      pushTrace("waveStart", label);
-    }
-  },
-
   setBlurProof(on) {
     if (on && !origFocus) {
       origFocus = document.hasFocus.bind(document);
@@ -360,6 +341,129 @@ const doTest = {
       origFocus = null;
     }
   },
+  setShield(text) {
+    if (!text) {
+      document.getElementById("mp-test-shield")?.remove();
+      return;
+    }
+    let shield = document.getElementById("mp-test-shield");
+    if (!shield) {
+      shield = document.createElement("div");
+      shield.id = "mp-test-shield";
+      shield.className = "mp-block";
+      shield.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.25);pointer-events:auto;";
+      const hud = document.createElement("div");
+      hud.id = "mp-test-hud";
+      hud.className = "mp-block";
+      hud.style.cssText = "position:fixed;bottom:0.75em;left:0.75em;padding:0.45em 0.75em;font:11px monospace;color:#e2e8f0;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.45);border-radius:0.35em;pointer-events:none;";
+      shield.appendChild(hud);
+      document.body.appendChild(shield);
+    }
+    const hud = shield.querySelector("#mp-test-hud");
+    if (hud) hud.textContent = text;
+  },
+  //
+  /**
+   *
+   * CHUNK #7 of 11 — mpos_test.js
+   *
+   */
+  //
+
+  dueMs(key, spanMs) {
+    return new Promise((resolve) => {
+      if (!Props.opt.delay && Props.grade) {
+        UX.reflow({ type: "delay", value: 16.67 });
+      }
+      let settled = false;
+      const done = (payload) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        delete TTime.st.fuse[key];
+        pushTrace("due", `${key} status=${payload.status} jitter=+${payload.ms.toFixed(1)}ms`);
+        resolve(payload);
+      };
+      const guard = setTimeout(() => done({ status: "fallback", ms: 0 }), spanMs + 1000);
+      TTime.due(key, spanMs, {
+        maxMs: Math.max(TTime.MAX_FUSE_MS, spanMs + 1000),
+        fn: done,
+      });
+    });
+  },
+  clearTestFuses() {
+    for (const k of Object.keys(TTime.st.fuse)) {
+      if (k.startsWith("test_")) delete TTime.st.fuse[k];
+    }
+  },
+  getTemplates() {
+    const ctrl = Props.gui?.controllersRecursive?.().find((c) => c.property === "request");
+    const opts = ctrl?._values || (Array.isArray(ctrl?.options) ? ctrl.options : Object.values(ctrl?.options || {}));
+    return opts?.length ? opts : [Props.opt.request];
+  },
+  revokeElementTree(container) {
+    if (!container) return;
+    if (Props.grade) {
+      const nodes = container.matches?.("[data-idx]") ? [container, ...container.querySelectorAll("[data-idx]")] : container.querySelectorAll("[data-idx]");
+      nodes.forEach((el) => {
+        const rect = Props.grade.rects.get(el.dataset.idx);
+        if (rect) {
+          rect.state |= Rect.ST_REVOKED;
+          Props.grade.major.revoke.add(rect.idx);
+        }
+      });
+      if (Props.grade.major.revoke.size) {
+        Utils.end(Props.grade, "revoke");
+      }
+    }
+    container.remove();
+  },
+  syncAppended(container) {
+    const grade = Props.grade;
+    if (!grade || !container) return;
+    const ids = new Set();
+    const nodes = container.matches?.("[data-idx]") ? [container, ...container.querySelectorAll("[data-idx]")] : container.querySelectorAll("[data-idx]");
+    nodes.forEach((el) => {
+      const idx = el.dataset.idx;
+      const r = grade.rects.get(idx);
+      if (r) {
+        r.frame = -1;
+        r.inPolar = 4;
+        r.state |= Rect.ST_FOVEA;
+        ids.add(idx);
+      }
+    });
+    if (!ids.size) return;
+    grade.mmFull(true);
+    const step = { frame: ++grade.frame, queue: ids, sync: 0, quality: TTime.quality, basePaint: true, reflow: true };
+    Mod.step.rate(grade, step);
+    Mod.step.atlas(grade, step);
+    Mod.step.transforms(grade, step, false);
+  },
+  cleanupFlood() {
+    if (this.floodTimer) {
+      clearInterval(this.floodTimer);
+      this.floodTimer = null;
+    }
+    this.revokeElementTree(document.getElementById("mp-flood-host"));
+  },
+  cleanupLoaders() {
+    const bucket = Props.cache.get("onAfterLoad");
+    if (bucket) delete bucket.testLoaderStress;
+    this.revokeElementTree(document.getElementById("mp-loader-host"));
+  },
+  cleanupOverlays() {
+    this.cleanupFlood();
+    this.cleanupLoaders();
+  },
+  //
+  /**
+   *
+   * CHUNK #8 of 11 — mpos_test.js
+   *
+   */
+  //
+
   invariants() {
     const grade = Props.grade;
     const results = [];
@@ -374,18 +478,9 @@ const doTest = {
       return results;
     }
 
-    //
-    /**
-     *
-     * CHUNK #2
-     *
-     */
-    //
-
-    // 1. Bloom.gate skipXform symmetry (F_WAVE && !F_XFORM => skipXform)
     const sampleRect = [...grade.rects.values()].find((r) => r.major === "atlas" && (r.state & Rect.ST_FOVEA) !== 0);
     if (sampleRect) {
-      const snap = { frame: sampleRect.frame, diff: sampleRect.css.diff, bloom: { ...sampleRect.bloom } }; 
+      const snap = { frame: sampleRect.frame, diff: sampleRect.css.diff, bloom: { ...sampleRect.bloom } };
       sampleRect.css.diff = 0;
       sampleRect.frame = 10;
       sampleRect.bloom = { mask: Bloom.F_WAVE | Bloom.F_CSS, code: Bloom.GREEN, ttl: 1 };
@@ -398,11 +493,10 @@ const doTest = {
       check(g2.skipXform === false, "Bloom.gate forces Xform when F_XFORM / RED is set");
 
       sampleRect.frame = snap.frame;
-      sampleRect.css.diff = snap.diff
+      sampleRect.css.diff = snap.diff;
       sampleRect.bloom = snap.bloom;
     }
 
-    // 2. Mod.set.css preserves ux.u "tween" when pingpong=false
     const animRect = [...grade.rects.values()].find((r) => r.major === "atlas" && r.el);
     if (animRect) {
       const prevAnim = animRect.el.style.animation;
@@ -416,7 +510,6 @@ const doTest = {
       animRect.css.diff = 0;
     }
 
-    // 3. ST_DIRTY rect transitions to ST_REQUEUE without polluting major.queue
     if (animRect) {
       const prevState = animRect.state;
       const majorBefore = grade.major.queue.size;
@@ -430,55 +523,161 @@ const doTest = {
       grade.atlas.drain?.queue?.delete(animRect.idx);
     }
 
-    // 4. grade.capture stores Set collections for multi-ancestor :hover/:active/:focus
     check(grade.capture.hover instanceof Set || grade.capture.hover === undefined, "grade.capture tracks multi-ancestor Set for :hover phase");
+
+    const tNow = performance.now();
+    TTime.due("test_inv_fuse", 50, { now: tNow });
+    const firedEarly = TTime.due("test_inv_fuse", 0, { now: tNow + 10 });
+    const firedLate = TTime.due("test_inv_fuse", 0, { now: tNow + 60 });
+    check(!firedEarly && !firedLate && !("test_inv_fuse" in TTime.st.fuse), "TTime.due schedules and cleans up non-rect fuses");
+
     pushTrace("audit", `${results.filter((r) => r.pass).length}/${results.length} passed`);
     return results;
   },
-  spawnFlood(count = 500) {
+  //
+  /**
+   *
+   * CHUNK #9 of 11 — mpos_test.js
+   *
+   */
+  //
+
+  cleanDirty() {
+    const grade = Props.grade;
+    if (!grade) return;
+    for (const [idx, t0] of st.dirtyT0) {
+      const r = grade.rects.get(idx);
+      if (!r || r.state & Rect.ST_REVOKED || !r.el?.isConnected || !(r.state & Rect.ST_DIRTY)) {
+        st.dirtyT0.delete(idx);
+      }
+    }
+    for (const r of grade.rects.values()) {
+      if (r && r.state & Rect.ST_REVOKED && r.state & Rect.ST_DIRTY) {
+        r.state &= ~Rect.ST_DIRTY;
+      }
+    }
+  },
+  auditL2() {
+    this.cleanDirty();
+    const grade = Props.grade;
+    if (!grade) return { verdict: "NO_GRADE" };
+    let orphanDom = 0;
+    let staleRects = 0;
+    let badSharedRefs = 0;
+
+    grade.el?.querySelectorAll?.("[data-idx]").forEach((el) => {
+      if (!grade.rects.has(el.dataset.idx)) orphanDom++;
+    });
+    for (const r of grade.rects.values()) {
+      if (!r?.el || !r.el.isConnected) staleRects++;
+    }
+    if (grade.atlas?.shared) {
+      for (const entry of grade.atlas.shared.values()) {
+        if (entry.refs !== entry.rects.length || entry.refs <= 0) badSharedRefs++;
+      }
+    }
+
+    const drainSize = grade.atlas?.drain?.queue?.size || 0;
+    const drainActive = grade.atlas?.drain?.active || 0;
+    const stickyDirty = st.dirtyT0.size;
+    const leakedDirty = Math.max(0, stickyDirty - drainActive);
+    const activeFuses = Object.keys(TTime.st.fuse).filter((k) => k !== "flush").length;
+    const flags = [];
+    if (orphanDom) flags.push(`ORPHAN_DOM:${orphanDom}`);
+    if (staleRects) flags.push(`STALE_RECTS:${staleRects}`);
+    if (badSharedRefs) flags.push(`SHARED_DRIFT:${badSharedRefs}`);
+    if (leakedDirty > 0) flags.push(`DIRTY_LEAK:${leakedDirty}`);
+
+    return {
+      verdict: flags.length ? flags.join("|") : "OK",
+      rects: grade.rects.size,
+      atlasSet: grade.major.atlas.size,
+      otherSet: grade.major.other.size,
+      orphanDom,
+      staleRects,
+      badSharedRefs,
+      drainSize,
+      inFlight: drainActive,
+      leakedDirty,
+      activeFuses,
+      simhashHits: st.atl.simhashHits,
+    };
+  },
+
+  async spawnFlood(cells = 12) {
     const root = Props.grade?.el || document.querySelector("main");
     if (!root || !Props.grade) return;
-    document.getElementById("mp-flood-host")?.remove();
+    this.cleanupFlood();
 
     const host = document.createElement("div");
     host.id = "mp-flood-host";
     host.className = "mp-allow";
-    host.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;padding:8px;";
+    host.style.cssText = "position:fixed;top:0;left:0;width:min(40em,100vw);z-index:9999;pointer-events:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4em;padding:0.5em;box-sizing:border-box;";
 
-    const rand = mulberry32(this.ui.seed + count);
+    const rand = mulberry32(this.ui.seed + cells);
     const palette = ["#2a9d8f", "#e76f51", "#264653", "#e9c46a"];
-    for (let i = 0; i < count; i++) {
-      const card = document.createElement("div");
-      card.className = "mp-poster";
-      const sharedBucket = rand() < 0.75 ? i % 8 : i;
-      const bg = palette[sharedBucket % palette.length];
-      card.style.cssText = `width:48px;height:32px;background:${bg};color:#fff;font:10px monospace;padding:2px;`;
-      card.textContent = `N#${sharedBucket}`;
-      host.appendChild(card);
+
+    const slotDepth = Math.max(2, Math.min(4, Utils.march(root).slot || 3));
+    Utils.chain(host, { count: slotDepth, symbol: "◈" });
+
+    for (let i = 0; i < cells; i++) {
+      const cell = document.createElement("div");
+      cell.className = "mp-poster mp-beacon-branch";
+      const bucket = rand() < 0.7 ? i % 4 : i;
+      cell.style.cssText = `aspect-ratio:6/3;display:flex;align-items:center;justify-content:center;gap:0.25em;padding:0.25em;background:${palette[bucket % palette.length]};border-radius:0.3em;transition:transform 0.2s ease,opacity 0.2s linear;`;
+
+      const core = document.createElement("span");
+      core.className = "mp-beacon-leaf";
+      core.style.cssText = "font:0.75em monospace;color:#fff;";
+      core.textContent = `E#${bucket}`;
+      cell.appendChild(core);
+      host.appendChild(cell);
     }
+
     root.appendChild(host);
-    Mod.view.add(host, { grade: Props.grade });
-    pushTrace("spawnFlood", `count=${count}`);
+    await Mod.view.add(host, { grade: Props.grade });
+    this.syncAppended(host);
+    pushTrace("spawnFlood", `cells=${cells} chainDepth=${slotDepth}`);
+
+    let wave = 0;
+    this.floodTimer = setInterval(() => {
+      const branches = host.querySelectorAll(".mp-beacon-branch");
+      if (!branches.length) return;
+      wave++;
+      const high = wave % 2 === 0;
+      for (let k = 0; k < 4; k++) {
+        const el = branches[(rand() * branches.length) | 0];
+        el.classList.toggle("mp-wave-hi", high);
+        el.style.opacity = high ? "1" : "0.55";
+        if (k === 0) el.style.transform = high ? "scale(1.04)" : "scale(0.96)";
+      }
+    }, 200);
   },
-  spawnLoaders(count = 24) {
+  //
+  /**
+   *
+   * CHUNK #10 of 11 — mpos_test.js
+   *
+   */
+  //
+
+  async spawnLoaders(count = 24) {
     const root = Props.grade?.el || document.querySelector("main");
     if (!root || !Props.grade) return;
-    document.getElementById("mp-loader-host")?.remove();
+    this.cleanupLoaders();
 
     const host = document.createElement("div");
     host.id = "mp-loader-host";
     host.className = "mp-allow";
-    host.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;padding:8px;";
+    host.style.cssText = "position:fixed;top:0;left:0;width:min(40em,100vw);z-index:9999;pointer-events:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0.4em;padding:0.5em;box-sizing:border-box;";
 
-    // Tiny 4x4 2-color PNG data URI for OPENCVLoader contour stress
-    const pngUri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADklEQVR4nGNg+M9ADAAA//8DAwAB/w== ";
-    // Inline SVG data URI for SVGLoader stress
+    const pngUri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADklEQVR4nGNg+M9ADAAA//8DAwAB/w==";
     const svgUri = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://w3.org" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#e76f51"/></svg>');
 
     let loaded = 0;
     const tStart = performance.now();
     const bucket = Props.cache.get("onAfterLoad") || Props.cache.set("onAfterLoad", {}).get("onAfterLoad");
-    bucket.testLoaderStress = (rect) => {
+    bucket.testLoaderStress = () => {
       if (++loaded === count) {
         pushTrace("loadersDone", `${loaded}/${count} in ${(performance.now() - tStart).toFixed(1)}ms`);
       }
@@ -488,32 +687,29 @@ const doTest = {
       const mode = i % 3;
       let el;
       if (mode === 0) {
-        // Archetype 2a: SDFLoader (short text + emoji)
         el = document.createElement("span");
         el.className = "mp-loader";
-        el.style.cssText = "padding:4px;background:#264653;color:#fff;font:12px sans-serif;";
-        el.textContent = `SDF#${i} 🚀`;
+        el.style.cssText = "display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;padding:0.2em;background:#264653;color:#fff;font:0.75em sans-serif;border-radius:0.25em;";
+        el.textContent = `SDF#${i}`;
       } else if (mode === 1) {
-        // Archetype 2b: OPENCVLoader (raster -> kmeans -> contours -> ShapeGeometry)
         el = document.createElement("img");
         el.className = "mp-loader";
-        el.style.cssText = "width:32px;height:32px;";
+        el.style.cssText = "width:100%;aspect-ratio:1/1;object-fit:contain;";
         el.src = pngUri;
       } else {
-        // Archetype 3: SVGLoader (vector paths -> ShapeGeometry)
         el = document.createElement("object");
         el.className = "mp-loader";
-        el.style.cssText = "width:32px;height:32px;";
+        el.style.cssText = "width:100%;aspect-ratio:1/1;";
         el.data = svgUri;
       }
       host.appendChild(el);
     }
 
     root.appendChild(host);
-    Mod.view.add(host, { grade: Props.grade });
+    await Mod.view.add(host, { grade: Props.grade });
+    this.syncAppended(host);
     pushTrace("spawnLoaders", `count=${count}`);
   },
-
   startChaos(seed = this.ui.seed) {
     this.stopChaos();
     const rand = mulberry32(seed);
@@ -543,87 +739,175 @@ const doTest = {
     ["css", "box"].forEach((k) => wrap(Mod.set, k));
     wrap(UX, "render");
     hookToSvg();
+    this.setBlurProof(true);
     this.active = true;
     this.reset(false);
     this.attachGui();
     return this;
   },
+  //
+  /**
+   *
+   * CHUNK #11 of 11 — mpos_test.js
+   *
+   */
+  //
+
   attachGui() {
     if (!Props.gui) return setTimeout(() => this.attachGui(), 250);
     if (this.guiFolder) this.guiFolder.destroy();
     const f = Props.gui.addFolder("Tests");
-    f.add(this.ui, "template", TEMPLATES)
-      .name("template")
-      .onChange(async (tpl) => {
-        Props.opt.request = tpl;
-        await Utils.load(tpl, { io: "xml", node: "main" });
-        await Mod.view.add();
-        hookToSvg();
-      });
-    f.add(this.ui, "preset", Object.keys(PRESETS))
-      .name("preset")
-      .onChange((k) => {
-        if (PRESETS[k]?.durationMs) this.ui.durationMs = PRESETS[k].durationMs;
-      });
-    f.add(this.ui, "durationMs", 1000, 15000, 1000).name("duration (ms)").listen();
+    f.add(this.ui, "all").name("request all");
+
+    const pf = f.addFolder("preset");
+    pf.add(this.ui, "hz30").name(RATE_PRESETS.hz30.label);
+    pf.add(this.ui, "hz60").name(RATE_PRESETS.hz60.label);
+    pf.add(this.ui, "hz240").name(RATE_PRESETS.hz240.label);
+    pf.add(this.ui, "flood").name("+flood");
+    pf.add(this.ui, "loaders").name("+loaders");
+    pf.close();
+
+    f.add(this.ui, "durationMs", 5000, 15000, 5000).name("duration (ms)");
     f.add(this.ui, "chaos").name("synthetic UX");
-    f.add(this.ui, "seed", 1, 99999, 1).name("PRNG seed");
-    f.add(this.ui, "blurProof")
-      .name("fix standby")
-      .onChange((v) => this.setBlurProof(v));
-    f.add(this.ui, "audit").name("audit invariants");
+    f.add(this.ui, "seed", 0, 100, 10).name("seed");
     f.add(this.ui, "run").name("run");
-    f.add(this.ui, "runAllTemplates").name("run all 4 templates");
-    f.add(this.ui, "downloadLog").name("download .log");
-    f.add(this.ui, "copy").name("copy (JSON)");
-    f.add(this.ui, "clear").name("clear");
+    f.add(this.ui, "getLog").name("get log");
     this.guiFolder = f;
     f.close();
   },
-  reset(reload = false) {
+  async reset(reload = false) {
     st = mkStats();
-    this.waveSnap = null;
+    this.clearTestFuses();
     hookToSvg();
     pushTrace("reset", `reload=${reload}`);
-    if (reload) Props.opt.update();
+    if (reload) {
+      const { opt } = Props;
+      const options = { depth: opt.depth };
+      let selector = opt.selector;
+      if (selector === "custom") {
+        if (/^(https?:)?\/\//.test(opt.custom)) {
+          selector = "#custom object";
+          options.custom = opt.custom;
+        } else {
+          selector = opt.custom;
+        }
+      }
+      await Mod.view.add(selector, options);
+      hookToSvg();
+    }
+  },
+  getSelectedChain() {
+    const chain = [];
+    if (this.ui.hz30) chain.push({ key: "hz30", ...RATE_PRESETS.hz30 });
+    if (this.ui.hz60) chain.push({ key: "hz60", ...RATE_PRESETS.hz60 });
+    if (this.ui.hz240) chain.push({ key: "hz240", ...RATE_PRESETS.hz240 });
+    if (!chain.length) chain.push({ key: "current", label: "current rate", delay: Props.opt.delay, reload: false });
+    return chain;
+  },
+  async execute() {
+    this.stopChaos();
+    this.cleanupOverlays();
+    this.clearTestFuses();
+    this.reports.length = 0;
+
+    const userOverrides = {};
+    for (const k of ["inPolar", "arc", "depth", "bloom"]) {
+      if (Props.optDefaults && Props.opt[k] !== Props.optDefaults[k]) {
+        userOverrides[k] = Props.opt[k];
+      }
+    }
+
+    const templates = this.ui.all ? this.getTemplates() : [null];
+    const chain = this.getSelectedChain();
+
+    for (const tpl of templates) {
+      if (tpl && tpl !== Props.opt.request) {
+        Props.opt.request = tpl;
+        await Utils.load(tpl, { io: "xml", node: "main" });
+        await Mod.view.add();
+        if (Object.keys(userOverrides).length) {
+          Object.assign(Props.opt, userOverrides);
+          if ("inPolar" in userOverrides && Props.grade) {
+            Props.grade.inPolar = userOverrides.inPolar;
+            Props.grade.rects.forEach((r) => (r.frame = -1));
+          }
+          if ("arc" in userOverrides) Assets.warpLens.set(userOverrides.arc);
+        }
+        hookToSvg();
+      }
+      for (const preset of chain) {
+        await this.battery({
+          template: tpl || Props.opt.request,
+          presetLabel: preset.label,
+          delay: preset.delay,
+          reload: preset.reload,
+          flood: Boolean(this.ui.flood),
+          loaders: Boolean(this.ui.loaders),
+          chaos: Boolean(this.ui.chaos),
+          seed: this.ui.seed,
+          durationMs: this.ui.durationMs,
+          userOverrides,
+        });
+      }
+    }
+    this.setShield("");
+    console.log(`[doTest] Finished ${this.reports.length} run(s).`);
   },
   async battery(opts = {}) {
-    const ms = opts.durationMs ?? this.ui.durationMs ?? 4000;
-    if (this.ui.blurProof) this.setBlurProof(true);
-    if (opts.template && opts.template !== Props.opt.request) {
-      Props.opt.request = opts.template;
-      await Utils.load(opts.template, { io: "xml", node: "main" });
-      await Mod.view.add();
+    const baseMs = opts.durationMs ?? this.ui.durationMs ?? 10000;
+    const extMs = (opts.flood ? 5000 : 0) + (opts.loaders ? 5000 : 0);
+    const totalMs = baseMs + extMs;
+    const tplName = opts.template || Props.opt.request;
+
+    this.setBlurProof(true);
+    this.cleanupOverlays();
+    this.setShield(`[doTest] ${tplName} | ${opts.presetLabel} | reloading=${Boolean(opts.reload)}`);
+
+    await this.reset(Boolean(opts.reload));
+
+    if (opts.userOverrides && Object.keys(opts.userOverrides).length) {
+      Object.assign(Props.opt, opts.userOverrides);
+      if ("inPolar" in opts.userOverrides && Props.grade) {
+        Props.grade.inPolar = opts.userOverrides.inPolar;
+        Props.grade.rects.forEach((r) => (r.frame = -1));
+      }
+      if ("arc" in opts.userOverrides) Assets.warpLens.set(opts.userOverrides.arc);
     }
+
     if ("delay" in opts) {
       Props.opt.delay = TTime.delay = opts.delay;
       UX.reflow({ type: "delay", value: opts.delay });
     }
-    if ("bloom" in opts) Props.opt.bloom = opts.bloom;
-    this.reset(Boolean(opts.reload));
+
     const invariants = this.invariants();
-    if (opts.flood > 0) this.spawnFlood(opts.flood);
-    if (opts.loaders > 0) this.spawnLoaders(opts.loaders);
-    if (opts.lag) document.querySelector("#lag")?.click();
-    if (opts.chaosRobot) document.querySelector("#chaos")?.click();
-    if (opts.chaos) this.startChaos(opts.seed ?? this.ui.seed);
+    const modifiers = [];
+    if (opts.flood) modifiers.push("+flood");
+    if (opts.loaders) modifiers.push("+loaders");
+    const runLabel = [opts.presetLabel, ...modifiers].filter(Boolean).join(" ");
+
     st.t0 = performance.now();
-    console.log(`[doTest] ${opts.template || Props.opt.request} | ${ms}ms, { delay: ${Props.opt.delay}, bloom: ${Props.opt.bloom}, flood: ${opts.flood || 0}, lag: ${Boolean(opts.lag)}, chaos: ${Boolean(opts.chaos)}, seed: ${opts.seed ?? this.ui.seed} }`);
-    return new Promise((r) =>
-      setTimeout(() => {
-        this.stopChaos();
-        this.report(ms, { ...opts, invariants });
-        r(st);
-      }, ms),
-    );
-  },
-  async suite(presetKey = this.ui.preset) {
-    const cfg = PRESETS[presetKey] || PRESETS["Test A: 60Hz (no bloom)"];
-    for (const tpl of TEMPLATES) {
-      this.ui.template = tpl;
-      await this.battery({ template: tpl, ...cfg, chaos: this.ui.chaos, seed: this.ui.seed });
+    this.setShield(`[doTest] ${tplName} | ${runLabel} | BASE (${baseMs / 1000}s)`);
+    if (opts.chaos) this.startChaos(opts.seed ?? this.ui.seed);
+    await this.dueMs("test_base", baseMs);
+
+    if (opts.flood) {
+      this.setShield(`[doTest] ${tplName} | ${runLabel} | +FLOOD (5s)`);
+      await this.spawnFlood();
+      await this.dueMs("test_flood", 5000);
+      this.cleanupFlood();
     }
-    console.log(`[doTest] Completed suite across ${TEMPLATES.length} templates.`);
+
+    if (opts.loaders) {
+      this.setShield(`[doTest] ${tplName} | ${runLabel} | +LOADERS (5s)`);
+      await this.spawnLoaders();
+      await this.dueMs("test_loaders", 5000);
+      this.cleanupLoaders();
+    }
+
+    this.stopChaos();
+    this.cleanupOverlays();
+    this.report(totalMs, { ...opts, presetLabel: runLabel, invariants });
+    return st;
   },
   report(durationMs = this.ui.durationMs, opts = {}) {
     const sec = Math.max(0.001, (performance.now() - st.t0) / 1000);
@@ -641,7 +925,7 @@ const doTest = {
     const [rBox, rRgb, rUv] = st.gpu.ranges;
     const topHotspots = [...st.hotspots.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
+      .slice(0, 8)
       .map(([target, count]) => ({ target, count, hz: +(count / sec).toFixed(1) }));
     const atlas = {
       ...atlClean,
@@ -663,49 +947,57 @@ const doTest = {
       clk: st.clk,
       bloom: { none: bNone, green: bGreen, red: bRed, brown: bBrown },
     };
+    const diag = this.auditL2();
+
     console.table(stages);
     if (topHotspots.length) console.table(topHotspots);
+    console.log("Diag/L2:", diag);
     console.log("Atlas/GPU:", atlas);
     console.log("Clock/BLOOM:", clock);
+
     this.reports.push({
+      invariants: opts.invariants || [],
+      diag,
       timestamp: formatEstStamp(),
       template: opts.template || Props.opt.request,
-      preset: this.ui.preset,
+      preset: opts.presetLabel || "manual",
       seed: opts.seed ?? this.ui.seed,
       durationMs,
-      invariants: opts.invariants || [],
       stages,
-
-      //
-      /**
-       *
-       * CHUNK #3
-       *
-       */
-      //
-
       atlas,
       clock,
       topHotspots,
-      trace: [...st.trace],
+      trace: st.trace.slice(-40),
     });
-    console.log(`[doTest] Saved run #${this.reports.length}.`);
+    console.log(`[doTest] Saved run #${this.reports.length} [${diag.verdict}].`);
   },
   formatLog() {
-    if (!this.reports.length) this.report();
+    if (!this.reports.length) this.report(this.ui.durationMs, { invariants: this.invariants() });
     const header = [`=== MPOS BATTERY LOG (${formatEstStamp()}) ===`, `Runs: ${this.reports.length} | UA: ${navigator.userAgent}`, ""];
     const blocks = this.reports.map((rep, idx) => {
       const invSummary = rep.invariants?.length ? rep.invariants.map((r) => `  [${r.pass ? "PASS" : "FAIL"}] ${r.name}`).join("\n") : "  (not executed)";
       const stageLines = rep.stages.map((s) => `  ${s.stage.padEnd(11)} calls=${String(s.calls).padStart(4)}  hz=${String(s.hz).padStart(5)}  avg=${s.avgMs.toFixed(3)}ms  max=${s.maxMs.toFixed(3)}ms  o16=${s.o16}  tot=${s.totMs.toFixed(1)}ms`).join("\n");
       const hotLines = rep.topHotspots?.length ? rep.topHotspots.map((h) => `  ${h.target.padEnd(24)} count=${h.count} (${h.hz}/s)`).join("\n") : "  (none)";
       const traceLines = rep.trace?.map((t) => `  +${String(t.tMs).padStart(6)}ms  ${t.tag.padEnd(12)} ${t.detail}`).join("\n") || "";
-      return [`--- Run #${idx + 1}: ${rep.template} | ${rep.preset} | ${rep.durationMs}ms (seed=${rep.seed}) ---`, "Invariants:", invSummary, "Stages:", stageLines, `Atlas/GPU: ${JSON.stringify(rep.atlas)}`, `Clock/BLOOM: ${JSON.stringify(rep.clock)}`, "Top toSvg Hotspots:", hotLines, "Trace:", traceLines, ""].join(
-        "\n",
-      );
+      return [
+        `--- Run #${idx + 1}: ${rep.template} | ${rep.preset} | ${rep.durationMs}ms (seed=${rep.seed}) [${rep.diag?.verdict || "?"}] ---`,
+        "Invariants:",
+        invSummary,
+        `Diag/L2: ${JSON.stringify(rep.diag)}`,
+        "Stages:",
+        stageLines,
+        `Atlas/GPU: ${JSON.stringify(rep.atlas)}`,
+        `Clock/BLOOM: ${JSON.stringify(rep.clock)}`,
+        "Top toSvg Hotspots:",
+        hotLines,
+        "Trace:",
+        traceLines,
+        "",
+      ].join("\n");
     });
     return [...header, ...blocks].join("\n");
   },
-  downloadLog(filename = `${formatEstStamp()}_battery.log`) {
+  getLog(filename = `${formatEstStamp()}_battery.log`) {
     const content = this.formatLog();
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -716,15 +1008,15 @@ const doTest = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    console.log(`[doTest] Downloaded ${filename} (${this.reports.length} run(s)).`);
-  },
-  copy() {
-    if (!this.reports.length) this.report();
+
     navigator.clipboard?.writeText(JSON.stringify(this.reports));
-    console.log(`[doTest] Copied ${this.reports.length} run(s) to clipboard.`);
+    console.log(`[doTest] Downloaded ${filename} & copied ${this.reports.length} JSON run(s) to clipboard.`);
   },
   restore() {
     this.stopChaos();
+    this.cleanupOverlays();
+    this.clearTestFuses();
+    this.setShield("");
     this.setBlurProof(false);
     restoreToSvg();
     if (!this.active) return;
@@ -735,10 +1027,10 @@ const doTest = {
   },
 };
 
-const runCanonicalAudit = async function (MP = window.MP) {
+const runCanonicalAudit = async function () {
   const results = doTest.invariants();
   const s0 = { syncs: st.calls.sync, atlas: st.calls.atlas, svg: st.atl.svgDispatches };
-  await new Promise((r) => setTimeout(r, 1000));
+  await doTest.dueMs("test_audit", 1000);
   console.log(`[TRACE 1s] syncs=${st.calls.sync - s0.syncs} atlasCalls=${st.calls.atlas - s0.atlas} svgDispatches=${st.atl.svgDispatches - s0.svg} delay=${TTime.delay} q=${TTime.quality}`);
   return results;
 };
