@@ -1508,7 +1508,7 @@ const Mod = {
                   const v0 = parseFloat(vals[0]);
                   const v1 = parseFloat(vals[1]);
                   if (vals.length >= 2 && !Number.isNaN(v0) && !Number.isNaN(v1)) {
-                    entry.lscale = Utils.eq(Math.sqrt(v0 * v0 + v1 * v1), { epsilon: 3 });
+                    entry.lscale = Utils.eq(Math.sqrt(v0 * v0 + v1 * v1));
                     entry.lrz = Utils.eq(Math.atan2(v1, v0));
                     entry.lmat = 1;
                     entry.localFlags |= Rect.CSS_XFORM_2D;
@@ -1776,22 +1776,30 @@ const Mod = {
             // Generic
             // group implies loader, with arbitrary scale (reuses scratch.o)
             const dummy = obj.isGroup ? dummyGroup : obj;
-            dummy.rotation.set(0, 0, 0);
             dummy.position.set(x, y, z);
-            dummy.scale.set(w * css.scale, h * css.scale, d);
 
-            // gimbal lock: rotate3d(x,y,z, deg) use z or x/y (but not both)!
-            // unit .5turn: rotate3d(-3,1,9, .5turn) use x/y/z (but only 0.5turn)
-            // perspective is misleading: non-orthographic camera versus DOM css pixels
-            // ThreeJS instance object incorrectly inherits nested child rotation (mostly xy)
-            //obj.rotation.order = "YXZ"; // yaw-pitch or since most matrix2d rotate is z, ZYX...
-            //const { x: rX, y: rY, z: rZ } = css.rotation;
-            if (css.flags & Rect.CSS_ROTATE) {
-              const { x: rX, y: rY, z: rZ } = css.rotation;
-              const gimbal = rZ && (rX || rY) ? -1 : 1;
-              dummy.rotation.set(rX || 0, rY ? -rY : 0, rZ ? -rZ * gimbal : 0);
-            } else {
+            if (css.diff & Rect.DF_PURE_SCROLL) {
               dummy.rotation.set(0, 0, 0);
+              dummy.scale.set(w, h, d);
+            } else {
+              dummy.scale.set(w * css.scale, h * css.scale, d);
+              // gimbal lock: rotate3d(x,y,z, deg) use z or x/y (but not both)!
+              // unit .5turn: rotate3d(-3,1,9, .5turn) use x/y/z (but only 0.5turn)
+              // perspective is misleading: non-orthographic camera versus DOM css pixels
+              // ThreeJS instance object incorrectly inherits nested child rotation (mostly xy)
+              //obj.rotation.order = "YXZ"; // yaw-pitch or since most matrix2d rotate is z, ZYX...
+              //const { x: rX, y: rY, z: rZ } = css.rotation;
+              if (css.flags & Rect.CSS_ROTATE) {
+                const { x: rX, y: rY, z: rZ } = css.rotation;
+                if (css.diff & Rect.DF_BOX90) {
+                  dummy.rotation.set(0, 0, Math.round(-rZ / (Math.PI * 0.5)) * (Math.PI * 0.5));
+                } else {
+                  const gimbal = rZ && (rX || rY) ? -1 : 1;
+                  dummy.rotation.set(rX || 0, rY ? -rY : 0, rZ ? -rZ * gimbal : 0);
+                }
+              } else {
+                dummy.rotation.set(0, 0, 0);
+              }
             }
             // NOTE: group affects raycast events and click-targets
             if (obj.isGroup) Mod.set.fit(dummy, obj);
@@ -2184,7 +2192,14 @@ const Mod = {
         if (prio >= 0) candidates.push({ rect, prio });
       }
       // Lean Mod.step.atlas sort (tier first, then UX energy, then oldest paintFrame round-robin):
-      candidates.sort((a, b) => a.prio - b.prio || b.rect.inPolar - a.rect.inPolar || b.rect.ux.o - a.rect.ux.o || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0));
+      //candidates.sort((a, b) => a.prio - b.prio || b.rect.inPolar - a.rect.inPolar || b.rect.ux.o - a.rect.ux.o || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0));
+      candidates.sort((a, b) => {
+        if (a.prio !== b.prio) return a.prio - b.prio;
+        if (b.rect.inPolar !== a.rect.inPolar) return b.rect.inPolar - a.rect.inPolar;
+        const aCand = Taxonomy.band(a.rect, "xform").candidate ? -1 : 0;
+        const bCand = Taxonomy.band(b.rect, "xform").candidate ? -1 : 0;
+        return aCand - bCand || b.rect.ux.o - a.rect.ux.o || (a.rect.paintFrame || 0) - (b.rect.paintFrame || 0);
+      });
       const MAX_IN_FLIGHT = TTime.sliceBudget();
 
       drain.active ||= 0;
@@ -2213,14 +2228,10 @@ const Mod = {
           if (prev) {
             const idxInPrev = prev.rects.indexOf(rect);
             if (idxInPrev !== -1) prev.rects.splice(idxInPrev, 1);
-            if (--prev.refs <= 0) {
-              atlas.shared.delete(uv.sharedKey);
-            } else {
-              uv.w = 0; // shared by others: detach and allocate own cell
-            }
-          } else {
-            uv.w = 0;
+            if (--prev.refs <= 0) atlas.shared.delete(uv.sharedKey);
           }
+          uv.mip = uv.baseMip || uv.mip;
+          uv.w = 0;
           uv.sharedKey = "";
         }
         if (sKey && uv.w === 0) {
@@ -2306,6 +2317,7 @@ const Mod = {
         drain.active++;
 
         const gen = atlas.gen;
+        uv.w = Number(uv.mip);
         const mm = atlas.uv[uv.mip];
         let done = false;
         const release = (painted = false) => {
@@ -2868,6 +2880,7 @@ class Rect {
   static DF_CYCLIC = 1 << 18;
   static DF_PURE_SCROLL = 1 << 19;
   static DF_BOX90 = 1 << 20;
+  static DF_CADENCE = 1 << 21;
 
   // Domain Compound Masks
   static DF_RASTER = 0x0000ff;
@@ -2918,7 +2931,7 @@ class Rect {
     const st = this.state;
     const isRequeue = (st & Rect.ST_REQUEUE) !== 0;
     const isPhase = this.phase === 1 || this.phase >= 3 || (this.css.diff & Rect.DF_PHASE) !== 0;
-    const hasAnimTick = ((this.css.flags & Rect.CSS_ANIM) !== 0 || this.ux.o > 0) && TTime.st.pingpong;
+    const hasAnimTick = (st & Rect.ST_FOVEA) !== 0 && ((this.css.flags & Rect.CSS_ANIM) !== 0 || this.ux.o > 0) && TTime.st.pingpong;
     const hasRaster = (this.css.diff & Rect.DF_RASTER) !== 0 || hasAnimTick;
     const hasDelta = isRequeue || hasRaster || isPhase;
 
@@ -2937,11 +2950,12 @@ class Rect {
     if (!isUnpainted && (!(st & Rect.ST_FOVEA) || (!hasDelta && !fuseDrift))) return -1;
 
     const isComposite = (st & Rect.ST_COMPOSITE) !== 0;
-    const inCore = this.inPolar >= Math.max(4, grade.inPolar);
-    const peripheralOk = TTime.quality > 0.75 && TTime.st.pingpong;
+    if (!isUnpainted && isComposite && Taxonomy.is(this, "idle") && Taxonomy.is(this, "locked", { domain: "raster" }) && !Taxonomy.band(this, "raster").dense && !fuseOpen) return -1;
+
+    const inCore = Taxonomy.is(this, "visible");
 
     if (!isUnpainted && !isComposite && !isPhase && !isRequeue && !fuseOpen) return -1;
-    if (!isUnpainted && !isPhase && !isRequeue && !(inCore ? TTime.st.pingpong : peripheralOk) && !fuseOpen) return -1;
+    if (!isUnpainted && !isPhase && !(inCore && (TTime.st.pingpong || isRequeue)) && !fuseOpen) return -1;
 
     // 0: viewport phase/unpainted, 1: requeued core, 2: composite core / peripheral unpainted, 3: bleed/structural
     if (isPhase || (isUnpainted && inCore)) return 0;
@@ -3331,12 +3345,22 @@ class TTime {
 
 const Taxonomy = Object.freeze({
   SUB_UNIT,
+  PURE: Symbol("taxonomy.pure"),
   history: new WeakMap(),
 
   hist(rect) {
     let h = Taxonomy.history.get(rect);
     if (!h) {
-      h = { prevTax: 0, hits: 0, stable: 0 };
+      h = {
+        prevTax: 0,
+        // Packed byte per slot: [bit7: 0x80 AdvanceCandidate | bit6: 0x40 SentinelGuard | bits5..3: 0x38 LearnRate(0..7) | bits2..0: 0x07 Energy(0..7)]
+        xform: new Uint8Array(16),
+        shiftX: 6,
+        lastX: 0,
+        atlas: new Uint8Array(16),
+        shiftR: 7,
+        lastR: 0,
+      };
       Taxonomy.history.set(rect, h);
     }
     return h;
@@ -3345,26 +3369,29 @@ const Taxonomy = Object.freeze({
   /**
    * Targeted, early-out predicate surface
    * @param {Rect} rect
-   * @param {String} query "moved" | "scroll" | "box90" | "phase" | "canonical"
-   * @param {Object} opts { pure?: Boolean, cur?: Object, prev?: Object }
+   * @param {String} query "moved" | "scroll" | "box90" | "phase" | "canonical" | "cadence"
+   * @param {Object|Symbol} opts Taxonomy.PURE or { pure?: Boolean|Symbol, cur?: Object, prev?: Object }
    */
   is(rect, query, opts = {}) {
     if (!rect) return false;
+    const isPure = opts === Taxonomy.PURE || opts.pure === Taxonomy.PURE || opts.pure === true;
+
     switch (query) {
       case "moved": {
         const cur = opts.cur || rect.bound;
         const prev = opts.prev || rect.diffs?.bound;
         if (!cur || !prev) return Boolean(cur);
+        const tol = isPure ? 0 : SUB_UNIT;
         const prevCx = (prev.left ?? 0) + (prev.width ?? 0) * 0.5;
         const prevCy = (prev.top ?? 0) + (prev.height ?? 0) * 0.5;
         const curCx = (cur.left ?? 0) + (cur.width ?? 0) * 0.5;
         const curCy = (cur.top ?? 0) + (cur.height ?? 0) * 0.5;
-        return Math.abs(curCx - prevCx) > SUB_UNIT || Math.abs(curCy - prevCy) > SUB_UNIT || Math.abs((cur.box?.width ?? cur.width ?? 0) - (prev.box?.width ?? prev.width ?? 0)) > SUB_UNIT || Math.abs((cur.box?.height ?? cur.height ?? 0) - (prev.box?.height ?? prev.height ?? 0)) > SUB_UNIT;
+        return Math.abs(curCx - prevCx) > tol || Math.abs(curCy - prevCy) > tol || Math.abs((cur.box?.width ?? cur.width ?? 0) - (prev.box?.width ?? prev.width ?? 0)) > tol || Math.abs((cur.box?.height ?? cur.height ?? 0) - (prev.box?.height ?? prev.height ?? 0)) > tol;
       }
       case "scroll": {
         const d = rect.css.diff;
         if (!(d & Rect.DF_SCROLL)) return false;
-        return opts.pure ? !(d & (Rect.DF_RASTER | Rect.DF_ROTATE | Rect.DF_SCALE)) : true;
+        return isPure ? !(d & (Rect.DF_RASTER | Rect.DF_ROTATE | Rect.DF_SCALE)) : true;
       }
       case "box90": {
         if (!(rect.css.flags & Rect.CSS_ROTATE)) return false;
@@ -3376,16 +3403,82 @@ const Taxonomy = Object.freeze({
         return rect.phase === 1 || rect.phase === 3 || (rect.css.diff & Rect.DF_PHASE) !== 0;
       }
       case "canonical": {
-        // ST_CANONICAL_MIX: painted rect with no active transition, animation, phase, or DOM mutation
-        return rect.frame >= 0 && (rect.state & Rect.ST_PAINTED) !== 0 && rect.phase === 0 && !rect.diffs?.simhash && !(rect.css.flags & (Rect.CSS_TRANS | Rect.CSS_ANIM)) && Boolean(TTime.st.fuse.flush);
+        return !isPure && (rect.state & Rect.ST_PAINTED) !== 0 && !(rect.css.flags & (Rect.CSS_TRANS | Rect.CSS_ANIM)) && Boolean(TTime.st.fuse.flush) && Taxonomy.is(rect, "idle");
       }
+      // Inside Taxonomy.is(rect, query, opts):
+      case "cadence": {
+        const h = Taxonomy.history.get(rect);
+        if (!h || !(rect.state & Rect.ST_FOVEA)) return false;
+        const now = TTime.now || performance.now();
+        const check = (ring, shift) => {
+          const biased = now + (1 << (shift - 3)); // +1/8 slot forward skew ("never early, always a little late")
+          const slot = (biased >> shift) & 15;
+          const prev = (slot + 15) & 15;
+          return (ring[slot] & 0x07) >= 4 || (ring[prev] & 0x07) >= 4;
+        };
+        if (opts.domain === "xform") return check(h.xform, h.shiftX);
+        if (opts.domain === "raster") return check(h.atlas, h.shiftR);
+        return check(h.xform, h.shiftX) || check(h.atlas, h.shiftR);
+      }
+      case "visible": {
+        return rect.inPolar >= Math.max(4, Props.grade?.inPolar ?? 4);
+      }
+      case "idle": {
+        return rect.frame >= 0 && rect.phase === 0 && !rect.css.simhash && !rect.diffs?.simhash && !(rect.css.diff & (Rect.DF_RASTER | Rect.DF_XFORM));
+      }
+      case "locked": {
+        if (opts.domain) return Taxonomy.band(rect, opts.domain).sentinels >= 2;
+        return (rect.css.diff & Rect.DF_MATURE) !== 0 || Taxonomy.band(rect, "xform").sentinels >= 2 || Taxonomy.band(rect, "raster").sentinels >= 2;
+      }
+
       default:
         return false;
     }
   },
 
   /**
-   * Domain synthesis surface ("phase" | "css" | "xform") with cross-frame history
+   * Unpack 4-layer byte at current wall-clock slice (-1: out-of-viewport, 0..255 raw, sentinel/candidate flags)
+   */
+  band(rect, domain = "xform", opts = {}) {
+    if (!rect || !(rect.state & Rect.ST_FOVEA)) {
+      return { raw: -1, w: -1, e: 0, lr: 0, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: -1, nextMs: 0 };
+    }
+    const h = Taxonomy.history.get(rect);
+    if (!h) {
+      return { raw: 0, w: 64, e: 4, lr: 3, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: 0.5, nextMs: 0 };
+    }
+
+    const isRaster = domain === "raster";
+    const ring = isRaster ? h.atlas : h.xform;
+    const shift = isRaster ? h.shiftR : h.shiftX;
+    const now = TTime.now || performance.now();
+    const biased = now + (1 << (shift - 3));
+    const slot = (biased >> shift) & 15;
+    const raw = ring[slot];
+    const e = raw & 0x07;
+    const lr = ((raw >> 3) & 0x03) + 1;
+    const dense = (raw & 0x20) !== 0;
+    const sentinel = (raw & 0x40) !== 0;
+    const candidate = (raw & 0x80) !== 0;
+
+    let sentinels = 0;
+    let nextMs = 0;
+    const slotMs = 1 << shift;
+    for (let off = 0; off < 16; off++) {
+      const fwd = ring[(slot + off) & 15];
+      if (fwd & 0x40) {
+        sentinels++;
+        if (!nextMs && off > 0 && e <= 2 && (fwd & 0x07) >= 4) nextMs = off * slotMs;
+      }
+    }
+
+    const w = e * 18 + (sentinel ? 1 : 0);
+    const grad = opts === Taxonomy.PURE || opts.pure === Taxonomy.PURE ? raw / 255 : +(e / 7).toFixed(3);
+    return { raw, w, e, lr, dense, sentinel, candidate, sentinels, grad, nextMs };
+  },
+
+  /**
+   * Domain synthesis surface ("phase" | "css" | "xform") with cross-frame history & 8-slot cc cadence
    */
   role(rect, domain, ctx = {}) {
     if (!rect) return 0;
@@ -3396,7 +3489,6 @@ const Taxonomy = Object.freeze({
         if (rect.phase === 0 || rect.phase >= 3) rect.phase = 1;
       } else if (rect.phase > 0 && rect.phase < 3) {
         rect.phase = 3;
-        // Schedule tween-out landing frame (phase = 4) only when CSS transition-duration > 0
         const tailMs = canAtlas ? Utils.diffs("tween", { rect, ms: true }) : 0;
         const remainMs = tailMs - TTime.delay * 0.5;
         if (remainMs > 0) {
@@ -3421,27 +3513,153 @@ const Taxonomy = Object.freeze({
       return Boolean(fuseDue || rect.phase === 1 || rect.phase === 3);
     }
 
-    if (domain === "css") {
-      const h = Taxonomy.hist(rect);
-      let tax = 0;
-      if (Taxonomy.is(rect, "scroll", { pure: true })) tax |= Rect.DF_PURE_SCROLL;
-      if (Taxonomy.is(rect, "box90")) tax |= Rect.DF_BOX90;
-      if (Taxonomy.is(rect, "canonical")) tax |= Rect.DF_CANONICAL_MIX;
+    if (domain === "xform") {
+      let xTax = 0;
+      if (Taxonomy.is(rect, "scroll", Taxonomy.PURE)) xTax |= Rect.DF_PURE_SCROLL;
+      if (Taxonomy.is(rect, "box90")) xTax |= Rect.DF_BOX90;
+      rect.css.diff = (rect.css.diff & ~(Rect.DF_PURE_SCROLL | Rect.DF_BOX90)) | xTax;
+      return xTax;
+    }
 
-      const motionDiff = rect.css.diff & (Rect.DF_RASTER | Rect.DF_XFORM);
-      if (motionDiff) {
-        h.stable = 0;
-        h.hits = Math.min(h.hits + 1, 16);
-        if (h.hits >= 3) tax |= Rect.DF_CYCLIC;
-      } else {
-        h.stable = Math.min(h.stable + 1, 64);
-        if (h.stable >= 4) {
-          tax |= Rect.DF_MATURE;
-          h.hits = 0;
-        }
+    // Inside Taxonomy.role(rect, domain, ctx):
+    if (domain === "css") {
+      if (!(rect.state & Rect.ST_FOVEA)) {
+        rect.css.diff &= ~Rect.DF_TAX;
+        return 0;
       }
 
-      h.prevTax = tax;
+      const xDiff = rect.css.diff & Rect.DF_XFORM;
+      const rDiff = rect.css.diff & Rect.DF_RASTER;
+      const h = Taxonomy.history.get(rect);
+      const now = TTime.now || performance.now();
+      const dueKey = `cc_${rect.idx}`;
+
+      if (!xDiff && !rDiff && !h) {
+        const tax = Taxonomy.is(rect, "canonical") ? Rect.DF_CANONICAL_MIX : 0;
+        rect.css.diff = (rect.css.diff & ~Rect.DF_TAX) | tax;
+        return tax;
+      }
+
+      const hist = h || Taxonomy.hist(rect);
+      let tax = xDiff || rDiff ? Taxonomy.role(rect, "xform") : 0;
+      if (Taxonomy.is(rect, "canonical")) tax |= Rect.DF_CANONICAL_MIX;
+
+      const area = (rect.bound?.box?.width || 0) * (rect.bound?.box?.height || 0);
+      const gain = area > 16384 || (rect.css.diff & (Rect.DF_SIZE | Rect.DF_ROTATE | Rect.DF_TWEEN)) !== 0 ? 2 : 1;
+
+      const stepGrad = (ring, shift, lastMs) => {
+        const dt = lastMs > 0 ? now - lastMs : 16.67;
+        if (dt < 3.333) return lastMs;
+        const biased = now + (1 << (shift - 3));
+        const slot = (biased >> shift) & 15;
+        const prev = (slot + 15) & 15;
+        const target = (ring[slot] & 0x07) === 0 && (ring[prev] & 0x07) >= 2 ? prev : slot;
+
+        const raw = ring[target];
+        let e = raw & 0x07;
+        let lr = ((raw >> 3) & 0x03) + 1;
+        const err = 7 - e;
+        if (err <= 1) lr = Math.max(1, lr - 1);
+        else if (err >= 5) lr = Math.min(4, lr + 1);
+
+        e = Math.min(7, e + gain);
+        const isContiguous = (ring[(target + 15) & 15] & 0x07) >= 2 || (ring[(target + 1) & 15] & 0x07) >= 2;
+        const dense = e >= 2 || isContiguous ? 0x20 : raw & 0x20;
+        const sentinel = e >= 4 && lr <= 2 ? 0x40 : raw & 0x40;
+        const candidate = e >= 3 && err >= 2 ? 0x80 : raw & 0x80;
+        ring[target] = candidate | sentinel | dense | ((lr - 1) << 3) | e;
+        return now;
+      };
+
+      if (xDiff) hist.lastX = stepGrad(hist.xform, hist.shiftX, hist.lastX);
+      if (rDiff) hist.lastR = stepGrad(hist.atlas, hist.shiftR, hist.lastR);
+
+      // Coalesced wall-clock TTime.due sweep: promote Best Candidate (0x80) -> Sentinel Guard (0x40)
+      if (!(dueKey in TTime.st.fuse)) {
+        const winMs = 16 << Math.min(hist.shiftX, hist.shiftR);
+        TTime.due(dueKey, winMs, {
+          now,
+          fn: () => {
+            if (rect.state & Rect.ST_REVOKED) return;
+            const sweep = (ring, shift) => {
+              let bestIdx = -1,
+                bestScore = 0,
+                sentinels = 0,
+                active = 0;
+
+              for (let i = 0; i < 16; i++) {
+                const raw = ring[i];
+                if (!raw) continue;
+                let e = raw & 0x07;
+                const lr = ((raw >> 3) & 0x03) + 1;
+                let dense = raw & 0x20;
+                let sentinel = raw & 0x40;
+                const isCand = (raw & 0x80) !== 0;
+
+                const score = (isCand ? 8 : 0) + e + lr;
+                if (score > bestScore && e >= 3) {
+                  bestScore = score;
+                  bestIdx = i;
+                }
+
+                if (!isCand && e > 0) {
+                  e = Math.max(0, e - (lr > 3 ? 2 : 1));
+                }
+                if (e === 0) {
+                  ring[i] = 0;
+                  continue;
+                }
+                if (e < 2) dense = 0;
+                if (e >= 4 && lr <= 2) sentinel = 0x40;
+                else if (e < 3) sentinel = 0;
+
+                if (sentinel) sentinels++;
+                active++;
+                ring[i] = sentinel | dense | ((lr - 1) << 3) | e;
+              }
+
+              // Advance Best Candidate into Sentinel Guard & preserve top bit 0x80 on the winner
+              if (bestIdx !== -1) {
+                const winRaw = ring[bestIdx];
+                const we = Math.min(7, (winRaw & 0x07) + 1);
+                const wlr = Math.max(1, ((winRaw >> 3) & 0x03) + 1 - 1);
+                ring[bestIdx] = 0x80 | 0x40 | (winRaw & 0x20) | ((wlr - 1) << 3) | we;
+                sentinels++;
+              }
+
+              // Sliding-window elastic adjustment driven by Sentinel vs Active ratio
+              if (active >= 13 && sentinels < 6 && shift > 5) shift--;
+              else if (active > 0 && active <= 2 && shift < 10) shift++;
+              return [shift, active];
+            };
+
+            const [sx, ax] = sweep(hist.xform, hist.shiftX);
+            const [sr, ar] = sweep(hist.atlas, hist.shiftR);
+            hist.shiftX = sx;
+            hist.shiftR = sr;
+            if (ax > 0 || ar > 0) {
+              Taxonomy.role(rect, "css");
+            }
+          },
+        });
+      }
+
+      // Synthesize TAX flags from Sentinel Guards & Energy
+      let sentinelCount = 0,
+        activeSlots = 0;
+      for (let i = 0; i < 16; i++) {
+        const bx = hist.xform[i],
+          br = hist.atlas[i];
+        if (bx & 0x40 || br & 0x40) sentinelCount++;
+        if ((bx & 0x07) >= 3 || (br & 0x07) >= 3) activeSlots++;
+      }
+      if (sentinelCount >= 2) tax |= Rect.DF_MATURE;
+      if (activeSlots >= 2) {
+        tax |= Rect.DF_CYCLIC;
+        if (activeSlots <= 10) tax |= Rect.DF_CADENCE;
+      }
+
+      hist.prevTax = tax;
       rect.css.diff = (rect.css.diff & ~Rect.DF_TAX) | tax;
       return tax;
     }
@@ -3488,16 +3706,21 @@ const Bloom = Object.freeze({
   classify(rect) {
     const b = rect.bloom;
     b.mask |= Bloom.F_CSS;
-    const diff = rect.css.diff & ~Rect.DF_TAX;
+    const rawDiff = rect.css.diff;
+    const diff = rawDiff & ~Rect.DF_TAX;
 
     if (!diff && !(b.mask & Bloom.F_PUSH)) {
       b.code = Bloom.NONE;
+      if (rawDiff & Rect.DF_MATURE) b.ttl = 0;
     } else if (diff & Rect.DF_XFORM) {
       b.code = Bloom.RED;
+      b.ttl = 0;
     } else if (b.mask & Bloom.F_PUSH && b.code === Bloom.BROWN) {
       b.code = Bloom.BROWN;
+      b.ttl = 1;
     } else {
       b.code = Bloom.GREEN;
+      b.ttl = 1;
     }
     return b;
   },
@@ -4030,6 +4253,7 @@ const Utils = Object.freeze({
               r.el.removeAttribute("data-idx");
             }
             delete TTime.st.fuse[key];
+            delete TTime.st.fuse["cc_" + key];
           }
           grade.major.atlas.delete(key);
           grade.major.other.delete(key);

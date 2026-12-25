@@ -88,6 +88,15 @@ const mkStats = () => {
       ranges: [0, 0, 0],
     },
     bloom: new Array(4).fill(0),
+    tax: {
+      canon: 0,
+      mature: 0,
+      cyclic: 0,
+      cadence: 0,
+      box90: 0,
+      pureScroll: 0,
+      rings: new Map(),
+    },
     dirtyT0: new Map(),
     hotspots: new Map(),
     trace: [],
@@ -273,6 +282,55 @@ function sample(elap, k) {
       }
     }
     if (typeof r.bloom?.code === "number") bl[r.bloom.code] = (bl[r.bloom.code] || 0) + 1;
+    if (k === "rate" && r.css) {
+      const d = r.css.diff;
+      if (d & Rect.DF_CANONICAL_MIX) st.tax.canon++;
+      if (d & Rect.DF_MATURE) st.tax.mature++;
+      if (d & Rect.DF_CYCLIC) st.tax.cyclic++;
+      if (d & Rect.DF_CADENCE) st.tax.cadence++;
+      if (d & Rect.DF_BOX90) st.tax.box90++;
+      if (d & Rect.DF_PURE_SCROLL) st.tax.pureScroll++;
+
+      const h = Taxonomy.history?.get(r);
+      if (h) {
+        const snap = (ring, shift) => {
+          if (!ring) return null;
+          let peak = 0,
+            sum = 0,
+            sentinels = 0;
+          const cells = new Array(ring.length);
+          for (let i = 0; i < ring.length; i++) {
+            const raw = ring[i];
+            const e = raw & 0x07;
+            const flag = (raw & 0x80 ? "^" : "") + (raw & 0x40 ? "*" : "") + (raw & 0x20 ? "~" : "");
+            if (e > peak) peak = e;
+            sum += raw;
+            if (raw & 0x40) sentinels++;
+            cells[i] = `${flag}${e}`;
+          }
+          if (peak < 3) return null;
+          return { text: `[${cells.join(",")}] ${ring.length << shift}ms (s=${sentinels})`, energy: sum };
+        };
+        const gx = snap(h.xform, h.shiftX);
+        const ga = snap(h.atlas, h.shiftR);
+        if (gx || ga) {
+          const target = `${r.idx}:${r.el?.tagName || "?"}(${r.minor || "?"})`;
+          const sigKey = `${gx?.text || "-"}|${ga?.text || "-"}`;
+          const prev = st.tax.rings.get(sigKey);
+          const energy = (gx?.energy || 0) + (ga?.energy || 0);
+          if (!prev) {
+            st.tax.rings.set(sigKey, { target, sigKey, gx: gx?.text || "-", ga: ga?.text || "-", energy, seen: 1, peers: 1 });
+          } else {
+            prev.seen++;
+            if (energy > prev.energy) {
+              prev.energy = energy;
+              prev.gx = gx?.text || "-";
+              prev.ga = ga?.text || "-";
+            }
+          }
+        }
+      }
+    }
   }
 
   let pools = 0,
@@ -551,29 +609,6 @@ const doTest = {
       grade.atlas.drain?.queue?.delete(animRect.idx);
     }
 
-    if (animRect) {
-      /*
-      const prevOp = animRect.el.style.opacity;
-      animRect.el.style.opacity = "0.5";
-      animRect.css.style = window.getComputedStyle(animRect.el);
-      Mod.set.css(animRect, ++grade.frame);
-      const hasAlpha = (animRect.css.diff & Rect.DF_ALPHA) !== 0;
-      const noRaster = (animRect.css.diff & Rect.DF_RASTER) === 0;
-      //check(hasAlpha && noRaster, "Discrete CSS taxonomy isolates opacity to DF_ALPHA (no SVG raster)");
-      animRect.el.style.opacity = prevOp;
-      animRect.css.style = { none: true };
-      animRect.css.diff = 0;
-      */
-    }
-    if (sampleRect) {
-      /*
-      sampleRect.css.diff |= Rect.DF_PHASE;
-      UX.event(new PointerEvent("pointerup", { bubbles: true }));
-      //check((sampleRect.css.diff & Rect.DF_PHASE) === 0, "UX.event pointerup clears stuck DF_PHASE");
-      */
-    }
-    //check(grade.zRange.max >= grade.zRange.min && grade.zRange.step > 0, "Grade.zRange maintains valid monotonic bounds");
-
     check(grade.capture.hover instanceof Set || grade.capture.hover === undefined, "grade.capture tracks multi-ancestor Set for :hover phase");
 
     const tNow = performance.now();
@@ -650,6 +685,74 @@ const doTest = {
       sampleRect.diffs.simhash = prevSimhash;
       TTime.st.fuse.flush = prevFlush;
       check(isCanon, "Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX");
+    }
+
+    // 6. Taxonomy.PURE enforces zero-tolerance bound check & bypasses canonical skip
+    if (sampleRect) {
+      const prevBound = sampleRect.bound;
+      const prevDiffBound = sampleRect.diffs.bound;
+      sampleRect.bound = { left: 10.2, top: 20, width: 50, height: 50, box: { width: 50, height: 50 } };
+      sampleRect.diffs.bound = { left: 10.0, top: 20, width: 50, height: 50, box: { width: 50, height: 50 } };
+      const subUnitIgnored = !Taxonomy.is(sampleRect, "moved");
+      const pureDetected = Taxonomy.is(sampleRect, "moved", Taxonomy.PURE);
+      sampleRect.bound = prevBound;
+      sampleRect.diffs.bound = prevDiffBound;
+      check(subUnitIgnored && pureDetected, "Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT");
+    }
+
+    // 7. Taxonomy.role("xform") synthesizes DF_PURE_SCROLL & DF_BOX90
+    if (sampleRect) {
+      const prevFlags = sampleRect.css.flags;
+      const prevDiff = sampleRect.css.diff;
+      const prevRz = sampleRect.css.rotation.z;
+      sampleRect.css.flags |= Rect.CSS_ROTATE;
+      sampleRect.css.rotation.z = Math.PI * 0.5;
+      sampleRect.css.diff = Rect.DF_SCROLL;
+      const xTax = Taxonomy.role(sampleRect, "xform");
+      const hasBoth = (xTax & (Rect.DF_PURE_SCROLL | Rect.DF_BOX90)) === (Rect.DF_PURE_SCROLL | Rect.DF_BOX90);
+      sampleRect.css.flags = prevFlags;
+      sampleRect.css.diff = prevDiff;
+      sampleRect.css.rotation.z = prevRz;
+      check(hasBoth, "Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90");
+    }
+
+    // 8. 4-layer packed ring & TTime.due sweep advance Best Candidate (0x80) into Sentinel Guard (0x40)
+    if (animRect) {
+      const prevDiff = animRect.css.diff;
+      const prevState = animRect.state;
+      const prevNow = TTime.now;
+      const prevHist = Taxonomy.history.get(animRect);
+      Taxonomy.history.delete(animRect);
+      animRect.state |= Rect.ST_FOVEA;
+
+      const t0 = performance.now();
+      for (let s = 0; s < 4; s++) {
+        TTime.now = t0 + s * 10;
+        animRect.css.diff = Rect.DF_TRANSLATE;
+        Taxonomy.role(animRect, "css");
+      }
+
+      TTime.now = t0 + 1200;
+      animRect.css.diff = 0;
+      TTime.due("cc_" + animRect.idx, 0, { now: TTime.now });
+
+      const h = Taxonomy.history.get(animRect);
+      let hasSentinel = false,
+        hasCandidate = false;
+      if (h) {
+        for (let i = 0; i < 16; i++) {
+          if (h.xform[i] & 0x40) hasSentinel = true;
+          if (h.xform[i] & 0x80) hasCandidate = true;
+        }
+      }
+
+      delete TTime.st.fuse["cc_" + animRect.idx];
+      if (prevHist) Taxonomy.history.set(animRect, prevHist);
+      else Taxonomy.history.delete(animRect);
+      animRect.css.diff = prevDiff;
+      animRect.state = prevState;
+      TTime.now = prevNow;
+      check(hasSentinel && hasCandidate, "4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)");
     }
 
     const firedEarly = TTime.due("test_inv_fuse", 0, { now: tNow + 10 });
@@ -1088,6 +1191,28 @@ const doTest = {
     };
     console.log("Perf/Kinematics:", perf);
 
+    const topRings = [...st.tax.rings.values()]
+      .sort((a, b) => b.energy - a.energy || b.seen - a.seen)
+      .slice(0, 10)
+      .map((entry) => ({
+        target: entry.target,
+        seen: entry.seen,
+        geomXform: entry.gx,
+        matAtlas: entry.ga,
+      }));
+    if (topRings.length) console.table(topRings);
+
+    const tax = {
+      canon: st.tax.canon,
+      mature: st.tax.mature,
+      cyclic: st.tax.cyclic,
+      cadence: st.tax.cadence,
+      box90: st.tax.box90,
+      pureScroll: st.tax.pureScroll,
+      topRings,
+    };
+    console.log("Taxonomy/CC:", tax);
+
     this.reports.push({
       invariants: opts.invariants || [],
       diag,
@@ -1101,6 +1226,7 @@ const doTest = {
       clock,
       topHotspots,
       perf,
+      tax,
       trace: st.trace.slice(-40),
     });
     console.log(`[doTest] Saved run #${this.reports.length} [${diag.verdict}].`);
@@ -1123,6 +1249,9 @@ const doTest = {
         `Atlas/GPU: ${JSON.stringify(rep.atlas)}`,
         `Clock/BLOOM: ${JSON.stringify(rep.clock)}`,
         `Perf/Kinematics: ${JSON.stringify(rep.perf || {})}`,
+        `Taxonomy/CC: ${JSON.stringify({ canon: rep.tax?.canon || 0, mature: rep.tax?.mature || 0, cyclic: rep.tax?.cyclic || 0, cadence: rep.tax?.cadence || 0, box90: rep.tax?.box90 || 0, pureScroll: rep.tax?.pureScroll || 0 })}`,
+        "Top Ring Signatures (Geometry RED | Material GREEN):",
+        ...(rep.tax?.topRings?.length ? rep.tax.topRings.map((r) => `  ${r.target.padEnd(22)} seen=${String(r.seen).padStart(3)}  XFORM=${r.geomXform.padEnd(56)}  ATLAS=${r.matAtlas}`) : ["  (none)"]),
         "Top toSvg Hotspots:",
         hotLines,
         "Trace:",
