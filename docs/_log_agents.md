@@ -1,3 +1,206 @@
+# 261111 Doctrine
+
+### Overview: ViewModel (MPOS)
+
+- **Runtime Pivots**: module(`BLOOM` bitmask, `toSvg` v2 filters), time(`gate` > `pingpong` > `fuse.flush`), rect(`inPolar` > `ux` > `quality`), queue(`step.rate` > `set.css` > `set.box` > `step.transforms`)
+- **Holistic Program**: Audit and refactor in chunks (test ~20x1000 => implement => repeat)! Maintain performance metrics reference table for quantitative diagnosis. Accrue results of discrete feature relationships via: Unit Test (flame graph, stack trace, end-to-end) and Fuzz Test (time/value, tolerance/breakpoints, lossy/provenance). Refer to diagnostic test logs to expedite and quantify improvements. Backport effective strategies to integrate parallel tasks (streamline route, primitive utility).
+- **Pitfalls**:
+  - NO redundant mixin assignments (DRY): Compose standard taxonomy to delegate purpose.
+  - NO bottom-heavy architecture (interlace): Protocols avoid exposing Object masks/flags to outlive gates.
+  - NO antipatterns (monotonic push_back): Propagate purer generics from wave-sweep supersets.
+
+### Architecture: Waterfall of Shapes and Patterns
+
+- **Progressive Enhancement, Graceful Degradation**: Atlas queue above ~30FPS is anemic/deffered for large batches. Refactor (parallel/conflicting masks) to prioritize a more consistent and utilitarian value.
+- **Qualitative Diffusion**: Apply lossy interlace pattern as FPS increases (quality reduction or smaller alternate mip slot). Limit latency from unbounded texture updates (queue and quality). Bias update frequency (at higher FPS) to favor geometry/bgColor, since DOM clone manipulation has an negative inversely proportional power. Higher frequency results in lower FPS (with delayed "screen tearing" and late frames).
+- **Sentry Criteria**: additive(queued inPolar > all geometry > deferred fuse.flush), reductive(texture quality > toSvg filter stage).
+- **Audit and Revisit Flags/Refs:** in retrospect it took 10+ code patches to migrate atlas to rAF and decouple render queue (propagate/persist, lossy provenance). Audit the i/o signature to minimize the footprint while ensuring the state integrity.
+- **Example**: Module rc1 battery (stress test implementation, define entry points in code paths, evaluate usage routines). Feature responds, but how does current use benefit program (i.e. BLOOM)?
+
+# 261210 Bloom
+
+## General Convention
+
+- Please `/plan` 10-20 distinct functional patterns, and generate weighted priority scores (accuracy, speed, complexity/redundancy). The patterns in this view model should compare established property/paths (waterfall, ||=, lazy/prequalifier, early exit, accumulator...) for performance and extensibility. Analyze and understand the scope and intent of the current implementation. Generate a struct (refactor or drop-in) which emphasizes the evolution of the tool in regard to the overall pipeline.
+- Please apply telegraphic-stype comments for scannable sentiment: sections and meaningful branches.
+
+## Feature Flag "BLOOM"
+
+- Establish flagged code path for `set.box` -> `BLOOM` in `mpos.js`. It requires you iterate these conditions. Current implementation set (mpos.js:2142) may be may require 1-2 refactored qualifiers (someting like BLOOM && (!shallow&&!matrix)||(shallow&&matrix)... as a very very basic example, i.e. it's not a precomputed LUT).
+- Quick Reference (see section on Functional Parameters)
+  - gated selector `step.rate` -> `smokeTerm` -- prequalify phase propagation
+  - `set.box` -> `set.css` and `transform` -- gate redundant inner loop
+  - `step.transforms` -> `newBox` -- visual indicator
+
+## Feature Description 1/2: Overview
+
+- opt.BLOOM is a feature flag (stub), which should visually indicate a pre-qualified rect phase. The opt.BLOOM feature is determined primarily by a speculative sweep, which may be gated. Any opt.BLOOM based optimization is a "shallow" class (from a "shallow" inner loop).
+  - BLOOM class: step.rate -> smokeDeep selector children -> phase capture -> set.css -> phase bubble
+  - gates (propagate or inherit): inPolar, pingpong, fuse.flush
+    SmokeTerm allows child elements to update parent, or self! For example: an animated tween nested internally may push differs at infrequent/deferred fuse.flush intervals (to any rect.major=atlas which treeDeep -> precept filter allowed or terminated as poster). I need a boolean BLOOM flag (in set.box before set.css and transform) to visually confirm future tests (of differ ux and fps). Conceptually, BLOOM is a performance vector which requires classification to proceed (with the boolean flag -> gated updates)!
+  - [ ] BLOOM is a new feature flag, composed from a speculative sweep (step.rate -> step.css BEFORE step.box -> step.css) which classifies "shallow" rect updates (sync wave is eager or lazy) to frame geometry and material.
+  - [ ] The speculative sweep is a subloop, composed of gated waves (in step.rate -> pingpong and fuse.flush -> smokeTerm children -> set.css -> bubble). Effects may bias toward any rect with unchanged geometry transforms (no ux.u matrix) which is also "shallow" (to not prematurely invalidate validation).
+  - [ ] The "BLOOM" toggle should indicate that a BLOOM rect was updated on the frame and DID or DID NOT change (geometry visible/!visible or material color red/green).
+  - [ ] Example component path for feature: flag outcome (in set.box -> BLOOM) may allow rect to skip frame (redundant css and matrix transforms), or perform "shallow" updates and return new type (falsy/dummy) to step.transforms mesh (before render).
+  - hook, subprocess, partial, range, optimize, interlace, recolor, degrade, deprioritize
+
+## Feature Description 2/2: Technical
+
+### Bloom mask is Hyper-agnostic!
+
+- shallow prospective inner loop
+  - same outcome but faster (greedy, agressive)
+  - may prequalify rect and/or children
+  - exposes (`>\*<`) to all routes (atlas)
+  - to also propagate `~(&<) || ~(+/-) ||= (?[:[?:]])`
+  - gates css > transform (...should gate idempotent state anyway?)
+  - updates to material+geometry (atlas/other) and matrix account
+- for FEWER active Elements (at high FPS), bloom flashes MORE frequently (%differ +pingpong)
+- as bloom EXPANDS with performance, and MASKS effects (like phase but stateless)
+- STATE bloom propagates to COROUTINES: css bubble (.class), and transforms mask (.material)
+  - rate > push_back=bloom => css > bubble=bloom < phase=debloom => transforms > box?bloom|default:void
+- RESET bloom(s) on (FRAME/fuse/phase) near rate>stateOld (`>\*<`)
+  - unless STICKY (like PHASE) andor LOSSY? (`?[:[?:]]`)
+  - stable but lossy for cancellable propagation phase, terms:
+    - (... cuckoo, greedy, pre-pass, debloom, erode, shallow, kernel, mask, convolution )
+    - (... probabilistic/degrade, intercept/spread, infect/decay, Gossip Protocol (Epidemic Route) TTL )
+
+* feedback delay from update expense (flicker from easing appears AFTER peak)
+
+## Functional Parameters and Properties
+
+### if BLOOM indicates rect (`?[:[?:]]`) style/matrix was added/removed
+
+- NONE === no DOM change, to style
+- GREEN === prop and pushed (`p?c < n`)
+- RED === prop evicted (`p ! t-e`)
+- BROWN === propagate `n -child` for time energy
+
+### Attach (`rect.bloom` flag) to rect (for access at css differ) ?
+
+- CONFLICTS:
+  - rect.ux.u.bloom => && o/u count && tween/phase append/overwrite
+  - rect.bloom => singleton
+  - rect.css.bloom => and boundingRect
+
+### Flowmap
+
+```
+rate gate
+  smokeTerm &> _
+  rect(s).flash
+    css &< _
+    differ --
+transforms
+  ?: box
+  ?: css
+  ?: transform
+material
+```
+
+# 261217 Queue
+
+## 01
+
+I am currently performing audit/refactor (\_ProbePerf.md) of a ViewModel (mpos.js) using a unit test battery (mpos_test.js). I am starting a new chat, because the prior one became very diverse and long. Let me know if the attached script is stripped -- often we have trouble with automatic syntax formatters (rewriting comments, arrays, and backticks). Also, it is good to respond in chunks so I can apply code patches.
+
+Agenda:
+
+- probe performance in architecture pattern
+- revise module as necessary for a superior platform
+- devise qualitative templates to showcase and debug pipeline
+- identify and address bugs or bottlenecks (for general example: mipmap/mmFull, rate/BLOOM...)
+
+## 02
+
+1. Grade.mmFull Spillover Capacity
+   - Spillover Mismatch: Should fix! Atlas packing should not be over-complex to be tight. But cell u/v/x/y must be perfect in the fallback/spillover. Perhaps this is a 2-4 LOC condition or multiple. But also consider low-res mip, shared idx write-by-copy, etc... if the problem was ONLY ODD span, then we could just enforce even.
+   - Unbounded Rebuild Loop: Atlas + mmFull + BLOOM remain as major recent feature implementations to review. Some parallel improvements/improvisations may conflict, overlap, be stale, or require additional configuration. The maintenance debt of growing 1 column versus the performance benefit of a partial update is the question. But the format MUST be error-proof: cells can not be stale, mis-assigned, overlap, or cause shader to silently crash...
+
+2. step.rate BLOOM Child Query Bottleneck
+   - The visual fidelity and benefit to BLOOM of 16x child every 1s fuse is worth it, and we considered continue after 1st homogenous match, but it's less exhaustive and we still now get 60FPS. It should definitely prefer to read the cached rect.css.style! Is some vampire code leftover from an early implementation which makes no sense? It may be the prevailing assumption that "this is a crude/brute sweep, and probably the children are anonymous and not indexed at all, or we are strongly considering a situation where particles or dynamic elemental props are scripted to enter/exit the DOM completely unchecked". That is the intended significance, though the specific example does not remain in comments.
+   - BLOOM brown and ttl are working VERY WELL. Is suggestion grounded, and not a speculative code pasta? The ttl or energy resets per frame until a specific understanding allows its intentional informed development. Spread is very interesting... is idx_capt truthiness a problem in that its selector needs refinement?
+
+3. step.transforms Per-Frame Allocations Full-Map Scans
+   - We combined specific Maps(), which allows consolidated logic. The overall process is better than before, and permits passive inquiries to other rects, such as self/child or non/un-indexed. It seems often the totality may need to be rebuilt for 1 rect, as it allows BLOOM infection and quite easily that may be the necessity! Do you propose an early continue/return IF count>rect.idx && queue.length===1 to ensure accumulation and render or...?
+   - I am open to an Object.assign(),{scratch} for regex and other allocations (I thought we had addressed that).
+   - The range method is already an improvement, and I value its simplicity. I don't understand, can the updateRange be [1,2-20,100-200]?
+
+4. Instrumentation Blind Spots
+   - We can do this. It may also be time to partially structure the code better, so I can update it by section. We are facing the limitations of copy/paste of things I can't visually scan (over and over). One ACTUAL test that relates to all this: when I add a lot of dynamic elements, they eventually stop adding -- but that was SUPPOSED to be fixed by mmFull + shared cell write-by-copy.
+
+I would also like to doTest on the alternate templates: adslot, guide, track, and...?
+
+## 03
+
+2. These discrete feature tests are why I call step.css early in rate, in addition to step.transforms>box where it originally was. The order/subsets is so critical! The css post-differ ~{styles/matrix} to ux.u is CRITICAL to CLASSIFY "pretty decorator" symbolic PATTERNS! Like isRotated90Box or isOnlyTransformFromScroll. There and then is the exact spot for bubble/capture to define that ONCE, and have it available PLUS allow BLOOM to reinterpret it 1x more time before the final atlas/transform.
+
+I can't tell you how much more complex discrete feature tests are, and the combination of patterns represented by them! I honestly can't conjure the terminology (phase or BLOOM.BROWN or isScrollOnly), which has been painfully slow. It's not that downstream every term must be known, but as soon as possible upstream the prunable patterns must be KNOWN for WHAT THEY ARE (refined, not coarse), and affect the preexisting ux.u/queue (and force add/evict cautiously).
+
+Just like bprop is mostly a B-Property, it is also back-propogation to a degree. It's an admission of guilt and tolerance. And atlas and transforms have separete bprop which unites them. If they could both use ux.u.has('pureScroll') that would make things easier, or BLOOM could void its gate on fuse.flush! But it can't increase ux.u.size if size is a qualification for reduction! That's why ux.o++ exists as an independent tracker and it's such as cascade every time something gets bumped, or moved from a loop.
+
+:-/ I AGREE WITH YOU 100% but this is EXACTLY the point where I moved this discrete feature testing and post-differ mixins.
+
+## 04
+
+Hunk 3A, Hunk 3B, Hunk 4A -- done
+Hunk 4B -- this sounds like an instruction to... leave something alone?
+
+At some point, implementing rate > BLOOM, we contended with qualifiers to gate the frame (wasPolar, dirtyGlobal...) and at one point your solution was to push tween from the last frame. I argued that phase (basically unset :hover) was the only source of truth for that stateful behavior, and otherwise differs "should" detect a change. I guess you're right, that differs COULD be limited to detect a CHANGED change, but I didn't like pushing tween there in rate's pre-header with 20 other impromptu classifiers. At the time I HADN'T DESCRIBED all the DISCRETE FEATURE TESTING and NAMED MIXIN/DECORATORS (like in my last response). I was very relieved that you got it right and framerates improved. But it's VERY VERY delicate balance to claim "this is EXACTLY this" -- as you are currently doing with the perf test probes!
+
+There is a tight but imperfect lattice of tests circulating, so if you push tween and then take it back, it could have already incremented ux.o, or in such a hot loop, atlas may have missed a 1-frame unset. So fuse.flush adds redundant provenance, but STILL the more correct css pre/post diffs are, the better.
+
+Hunk4A -- yes I recognize and support your observation. I am receptive to constructive mixin/decorator classification. Remember, this ONE GATE could take ALL DAY, and USUALLY GOES WRONG. We are already much faster, and redundancy only increases the faster you get! From my observation, feature tests and ux.u grooming is of HUGE BENEFIT. MutationObserve does none of that. BLOOM can moderate its energy ttl ONLY IF it is KNOWN (we can't compare 0x8c399 to 0x8a696 in a meaningful way).
+
+...in response to: 3. Why shared Pools & Decode Storm Happened: In simhashKey, checking rect.ux.u.has("tween")
+
+## 05
+
+That's why I asked you the other day to audit/refactor diffs. But we did not have established this context of mutual understanding. So you focused on some minor technical attribute patterns. But the architectural benefit is actually beyond "playstate=paused". So, you caught one of my (more accurate) attempts to dis/qualify a state... which is further complicated by the SIGNIFICANCE of a state. For example, we can prioritize pure PointerEvents:hover as phase because the ux PREEMPTS others. We can probably pingpong a tween, which would be picked up by phase if it was still critical.
+
+## 06
+
+Yes, we are professing to be an expert of process and precision. And gambling with the future to ensure it!
+
+## 07
+
+Right, which leads us back to "how or why" is this Symbol "what" it is... and "where" is it useful, and with which other combination(s)? Centrifugal force, for example (or rotational symmetry) is important for a rocket or tokomak. That fundamental principle may open 100 other doorways with 1 key.
+
+## 08
+
+BLOOM bitmasks are a superior domain. I never liked wasPolar or the sniffing that goes on in rate's head. It feels like functionally we're struggling for more too hard -- oh here are 8 more booleans on the Rect to solve pre/post differ state... like css where we just came from and are about to go?!
+
+## 09
+
+Yes, and the ability to invalidate bits like ~10110 -> 01001 will prove fundamental to sound progress.
+
+# 261218: Namespace
+
+Mission Brief:
+I have attached a **ViewModel and template** to work on (mpos.js and xml_adslot.html). Please audit code and compose in reusable and/or modular patterns. Comments may be in telegraphic style. Note certain formats are stipped by the syntax highlighter (zero-arrays, backticks...).
+
+Template notes (xml_adslot.html):
+
+- The output has the desired effect, but code is **very verbose** (~550LOC after many revisions may indicate ad-hoc spaghetti)! Please audit and refactor to the **same effect without regression**. My observation of features is:
+  - shadow-catcher (Light + ShadowMaterial on cloned InstancedMesh)
+  - PointsMaterial (falling rain in digital green)
+  - rotating Tetrahedron in background plane (icy green metallic shine)
+  - vertlet geometry (sways, respond, castShadow)
+  - functional logic for PointerEvent interactivity
+
+You encountered several key progressive setbacks in the developing architecture (WebGPU enablement, lifecycle hooks). Propose patches (in mpos.js) to permanently resolve:
+
+- use of **mpos.fnVar("omni", {...})** and/or load within is not automatic (QOL improvements desired). Since add>treeFlat>precept.parse runs before grade.rects and rect.obj exist, it is always necessary to long-poll for objects by [data-idx] in a foreign namespace. The tool.load(...) poll is hard-coded to a magic number of 10x250ms (as opposed to a callback like onCompleteTree or onCompleteLoader).
+- scope access within **parse namespace** (export the whole MP barrel file, or Rect)
+- Use of **highly-optimized libraries** with extensible examples (1st-party TSL EffectComposer/PostProcessing and/or 2nd-party frameworks such as Rapier/Ammo). This would avoid slow boilerplate and compatibility, and allow greater control
+  - Ammo vertlet chain/rope could use real gravity and forces, and collide and break!
+  - standard TSL passes for GlitchEffect, LensFlare, or bokeh!
+  - ecosystem examples, native hardware optimizations, and clean code
+
+Please audit holistically, perform static analysis, and provide key revisions.
+
+# 261220: Bloom rate/wake, Mipmap cache/grow
+
 ## 01
 
 We have been auditing and refactoring my ViewModel, as I transition to ES Module, fix bugs, and implement improvements. Today I mostly just reorganize, but the opt.bloom does not highlight anymore (the InstancedMesh material from bitmask NONE|RED|GREEN|BROWN) in transforms. Do you see if it's a material issue, or the checkbox being altered?
@@ -271,29 +474,27 @@ Promise { <state>: "pending" }
 
 [TRACE 1s] syncs=0 atlasCalls=0 svgDispatches=0 delay=8.3 q=0.597
 
-## 26
+# 261222 TTime.due
 
----
-
-## 27
+## 01
 
 Hm, I thought all the checks were a little different. I have a feeling some 1-off will make the method not 100% reusable.
 
 - technically poster/native are only different because i 1-offed native for enforced paint responsed (paint every frame on form/animated). I think "native" has become ingrained as a growing pain (like i had scroll/trim/move in event handler forever because once upon a time i needed them, and never found it important to go undo it). Now instead of native there is ux.o and ux.u ... so i don't "opt-in" for native... even precept.CORS is a spinoff of poster>native because i realized native doesn't support iframe or some video. I mean... ORIGINALLY ORIGINALLY I thought native was going to be CSS3D, but i realized you can't do stereo with that because it would be duplicated ANOTHER time, and the syncronization would be stupid... plus nobody can work in CSS3d. so you lose all the free access. not to mention balancing other.
 
-## 28
+## 02
 
 well i mean... every child is a self. it's just a byproduct of depth terminating or not. they may as well be the same cyan box, but for semantic reasons i don't clean up. i still see some empty spaces in the rects i think, it's just not important. But if you want to audit and streamline major/minor, fine. But self DOES get a background paint sometimes when child doesnt. Yet I do see some unnecessary boxes... they don't hurt anything and you cant really tell -- they may even be useful for raycaster and event synthesis dummies -- but they exist both ways.
 
 I just mean, Structural IS self/child. composite IS poster aka native
 
-## 29
+## 03
 
 Next Horizon:
 
 1. Yes, let's focus on cadence and load-balance. The architecture NEEDS to defend itself with rational thresholds: specific progressive guards, real physical rate caps, and sliding material:geometry ratio\*quality). This improves power/headroom for effects or physics simulations. One fundamental strength of unbounded execution is, when you "overclock" to 240-480fps, you "see" the breakpoints like a loose bolt... and can fix the sync branch harmonics. We can solve the few output/display quirks in the meantime.
 
-## 30
+## 04
 
 1. Note: early matrix accuracy/hedging gates SLASH workloads, and APEX performance was in a ~1px range, or 4-8 decimal places of accuracy. Rotating rectangles also benefit from the (temporal bias) accuracy extension of a divisor operator.
 1. Yes, this has known limitations (square rotated 90-degrees, or scale2d 200% \* scale3d 50%), but can be EXTREMELY impactful early on (99.99% time). Matrix diffs at position 0 in a hot/live loop resolve fundamental unit issues (orphans/inline, ~void/jitter). Perhaps I made a copy/paste error in development transcription of rect.bounds? My comment suggests matrix check in diffs be early/always {auto/opt-out} -- but more granularity may be required.
@@ -304,7 +505,7 @@ Outcome: This fixed the box, and had noticable impact (I think). This is actuall
 2. Note: one abstract defense for sub-sampling (a kernel/window) is applications of AI (convolution layers) or physics simulation (world-step collisions). I do not profess to offer that, but this is the analogue/consumer for ANY "future" ability thereof. In that regard, the mipmap/filter and pingpong/subsub are primed for gradiated capabilities. For example, above 240fps is a 3x3 feature detector useful (or necessary)?
 1. so subsub is no longer useful (see above)?
 
-## 31
+## 05
 
 Backburner: Sticky texture still sticky.
 
@@ -324,13 +525,13 @@ KEY POINT: Use elastic sorts, within reason. Don't let the harmonics of filters 
 
 The Verdict: the textures are all black, and the altas is empty
 
-## 32
+## 06
 
 I didn't know you were going to run at 60fps no matter what?! That is the fix? Maybe you can't calculate at 500ms or 15fps, but I thought you could? Can you not step forward at a specified rate? I wouldnt want to set 250ms and have the world run at 60fps?? You've just avoiding the renderloop delay/fps. I know that solves the physics world being idempotent because you're just hard-coding it.
 
 So some things run at 125ms if i set them, but other things just update way more frequently? what if i want to use less CPU or update less frequently?
 
-## 33
+## 07
 
 Explain again? Sorry, it's been a long day, so let's keep this discussion high-level with the intent to apply a holistic Bloom-friendly subloop at this critical phase pre-traveral. We can apply focused, general, informed code to sweep here at bubble/capture. But remember:
 
@@ -344,7 +545,7 @@ Explain again? Sorry, it's been a long day, so let's keep this discussion high-l
 
 You got rid of the rect_capt (terminated parent) tween check entirely. I think we DO want or NEED to if/else the graded rect[data-idx] versus anonymous child nodes and push_back to parent? We can do more thorough test, and it will probably only help not hurt, since there are checks against duplicate css on frame. Thoughts?
 
-## 34
+## 08
 
 This looks good! I can't wait to try it :)
 
@@ -352,12 +553,116 @@ This looks good! I can't wait to try it :)
 
 Let's see...
 
-## 35
+## 09
 
 yeah, that's the overlap we need to test. I was a little liberal with my classes but it was down from the 300+ core. And btw, it actually feels noticable SLOWER in the past 2 rounds. I'm wondering if infecting with css is actually beneficial? That IS the point right? We infect... with FLAGS... and it propagates... and may be a "little" inaccurate, but there's no other way we COULD "run css 200x a second"... it's SO FAST! it skips the hard work... do we WANT to RUN CSS 1ce or do we WANT to RUN CSS 400x and have superior subsub qualitative diagnostic flags applied in a microsecond? I... I am cooperating but it is NOT as fast as it was some while back. Maybe "more accurate" but we can be inaccurate 2x as much but 10x faster?! So.
 
-## 36
+## 10
 
 I applied the "append" :-/ It's those kind of semantics that become a trial-by-fire. All day we were hunting subsub/gate overclocking (because we changed step.sync to define gate), and the culprit was that "gate" wasn't "gate" -- so subsub didn't get rendered in the render gate. I know it becomes "difficult" when you're getting "help" to transition to a new namespace/taxonomy. You're sitting there assuming a gate is a "gate" because if it isn't... is a tick a tick? Is a matrix a matrix?
 
-##
+# 261223: Battery
+
+## 01
+
+- You're right, it shouldn't be an CSS3DObject and it's not, and it may be force-fed per-frame updates because it's a broad/dead bucket that originally I/O for CSS3D is rarely useful :-/ Yeah I originally made h2[mp-native] back when native implied "atlas always upate, not static" or "interactive use CSS3D, not standard" (before I realized CSS3D was more difficult in its own renderer for occlusion and homgeny)? Still that h2[mp-native] shouldn't break or waste queue but it isn't a "wrong data-idx" although perhaps unnecessary or weird. Everything can't be self-healing/defensive, if we're allowing to pick up on user-scripted events.
+- We're downgrading some elements, and promoting round-robin style diffusion. Sync is NOT idempotent or 100% reproducible. I thought you were saying toSvg was a hard limit. In other words, the problem with this h2[mp-native] is, if we update it at 10,000hz we get no better outcome (which is why we should rely on fuse.flush/diffs/simhash observer) -- and in a COLLECTION of this QUEUE, a little thing competing for 10,000 updates CAN update faster AND degrade measured quality.
+
+Options/Downsides:
+
+- time slice: fine we need a balance ratio (TTime.st.pingpong>toSvg Stages), but we need more sufficient use case (than currently 4-8 parallel ~32x32 mips limited to 10hz and pretend we even want geometry updating at 240hz). There are similar agendas with better returns: !inFovea geometry should not update at full 60-240fps?!
+- simhash: no unexpected behavior in attempt to boost performance metrics. With simhash, if the selector is "right", we cant just "make it less right" to skip some queue (the queue may even be instructing to RELEASE future work). Undoubtedly the MutationObserver selector needs work to refine/tighten/loosen but probably not per fps (I think that's in atlas>candidates ... which COULD drop a toSvg REQUEUE if it became duplicitious or !inFovea but NOT ~NEEDS_INVALIDATION). I 100% approve with throttling CSS_ANIM re-bakes, but (1) we already do and it's running pretty good (2) the root of the problem is h2[mp-native] was intended to draw every frame for top UX preference, yet in the loop we play gatekeeper and curate rules and collections: mip-quality (triggers another redraw), pingpong (defers provenance to flush.fuse)...
+- WebWorker OSC: there is a new html-in-canvas API, and otherwise the current API is faily acceptable.
+- CSSObject3D: no, this is just a vestigal misconception. It's fine for ~iFrame just to locate the offending Elements, but it's more or less a mis-tagged h2.
+
+There will be some hard limits, but FIRST we want a THOROUGH queue reduction pipeline (diffs>taxonomy CSS* and DF*). This is in line with your comment on 2 loosen/throttle. See set.css and class Rect bitmasks to BLOOM!
+
+## 02
+
+Why h2 spins every frame:
+
+- That is useful and valid. The h2[mp-native] WAS set as a forced-frame in the original template from 4 years ago (at the time to provide ANY update). Now, it should not be ignoring diff or ignored by simhash.
+- This h2 DOES in FACT have animations -- the span animation steps between red/green/blue, and clicking it toggles the whole page's animations to paused. But [mp-native] or not, we don't want to force work or skip optimizations! It may also be a Node which terminates and can pick up tween-type diffs passively. Though I do not know the css API exists to distinguish an exact keyframe changed in rAF or a delay offset -- which is why it is a little broad/forced.
+  3.1 I was confused by the "priority or" but I think I agree with the high-level contract
+  3.2 Yes, assuming our discrete feature test/prop coverage is 100% and consistent. Considering we can't figure out the "un-sticky" from frame state, and this is a progressive deferred web app, I am 50/50 on that. Hopefully not a BIG change, and potentially a proving ground for the new ST* and CSS* Rect flags to BLOOM?
+  3.3 Yes! Obviously geometry matrix updates are by default faster and less i/o demanding. I wonder if these may trigger texture updates of their own? Still, having an accurate hitbox IS a PRIORITY offscreen as (1) it is cheap and (2) possibly the primary property of any asset. BUT I noticed them ALL running at 100FPS and if anything else is suffering, it would take 5 minutes to put a pingpong or fuse.flush on it.
+
+## 03
+
+1. I don't know why we excluded native. It should either be (major=="other" && minor=="native") or it was just an erroneous byproduct of our ongoing discussion about being overly-cautious for new features to not disable current updates .
+2. Yes, push*child SHOULD be divided into (1) detection and (2) updates. It detects every fuse.flush (1second, which may eventually reduce to 250ms) and updates on cadence with the parent/rect_capt. This could/should be gated by pingpong (or specifically ST*/CSS\_) since queue atlas>candidates lose all hierarchical priority. But we shouldn't hobble a push_back, and note the distinction that children (detected, active) are generally not THEMSELVES updated. If pinpong -- or anything -- could consistently and accurately flag differ tweens, that would be ideal.
+
+Edits 2. This looks the same, except for (parens) and Boolean(). I assume it's a truthiness thing, and otherwise I thought there would be a flag from ST*/CSS* ... but that's fine, I approve of the intent! I see the second part makes sense assuming diffs is working (which is a central tenet...). 3. I am surprised you removed drain.actice, MAX_IN_FLIGHT and drain.queue 4. would this not be something like (rate && inPolar) || (TTime.st.pingpong && inFovea) || (TTime.st.fuse.flush && !inFovea) ? The update frequency steps down by viewport. And it's not just atlas, but other also!
+
+## 04
+
+inFovea, inCore, shouldXform... re-testing Rect.ST_FOVEA
+
+I believe I just said, transforms shouldn't update geometry so much when it's OOB viewport. Now you're pre-testing macro like thresholds versus time BEFORE box which is generally where BLOOM is filtering updates. I guess that's related to what I said and technically you are trying to bypass the work. But you now how your own new little composition of flags and gates, (in addition to, in precedence of, to exclude) the main path. I don't know why i assumed we could just reduce the rate of geometry, to pingpong... fuse.flush...? We do that for atlas textures. We can update 10,000 geometry for ever 1 texture... but I thought there should be a notion of a quantifier. I know there's no point NOT updating if we already calculated the update... I guess that's why you're precluding and cordoning.
+
+## 05
+
+But shouldn't it be (rate && inFovea) || (rate && !inFovea && pingpong)
+
+- (rate && inFovea) : viewport + bleed for full geometry updates
+- (rate && !inFovea && pingpong) : outer region for zoomed-out / hitboxes (it could even be TTime.st.quality>0.75? pingpong : fuse.flush)
+
+AFAIK everything is updating geometry always when there is an update (possibly within a prior). But at this point all we can do is REDUCE the updates OUTSIDE the VIEWPORT. You code appears to ENSURE that updates are IN the viewport (rate||inFovea)... either that's half the bigger picture (i.e. things will get dropped from updates entirely) or I am not understanding a "fovea" inversion? I'm confused because i see NOTHING about pingpong or fuse.flush -- I would expect to see (IF TYPE LESS IMPORTANT USE LOWER CADENCE)
+
+Unlike atlas, where we are slashing textures ASAP, the boundary here seems to be the extended trim (the outer fovea... I know "fovea" is generally used to refer to the INNER region if you're an optometrist, but I think since we're trying to EXPAND this feature, "fovea" is being used to mean the blurred region and in fact even the outer part where you "foveate" in a 3d sense... it may be a little inverted...).
+
+## 06
+
+Yeah, that does the geometry :) Hopefull I don't regret or forget that later. It's nice because, as "cheap" as geometry is... it isn't always (my) boxes. So culling/timeslicing is actually the #1 win. Now there is a little "FOVEATED" discrepancy (INTENTIONAL) in the 3.5 zone, where texture updates are slashed, but geometry is updating at pingpong (which can be fps, above fps, or none?). BUT we DO want high-quality hitboxes in the extended fovea zone (and they're cheap), but we still want slow-poll textures (because they're expensive) instead of just color. SO if you look at a geometric output which parallels its posterized carbon-copy, the geometry moves more smoothly.
+
+I'l be interested to see if the test proves anything. I guess I would have to run the same test, with inPolar and all identical.
+
+# 261224 Taxonomy, RingCC
+
+## 01
+
+Please review files before i test. See below!!!!
+
+1. Yeah our implementation of Bloom.ttl stopped at 1-frame stateless state. Bloom does a good greedy pre-pass, but it doesn't have spread/decay. It COULD according to the first draft, but FURTHER INFECTION seemed counter-productive in the speculative echo-chamber of DIRTY DIFFS... so maybe CC.RING can provide wall-clock guidance patterns in parallel. It's already BASED OFF the Bloom[CODE] but it has permanence, coalescing, and CODES its own weights. It's not a ring around everything that's just useless! It is a LITTLE ELASTIC and we NEED to SEE it USED on REAL DATA.
+
+## 02
+
+- Ensure this Bloom+CC is stable and standard! Since Bloom ttl only infects 1-frame, the elastic ring of the Cadence Cycle supports fuzzy probe via aligned mask. It is a simple but powerful surface for 2-factor topology vectors. The time measure and domain must maintain accuracy, recency, and scalar attachment!
+- We should assess the elasticity. Why is a cheap array that can predict the future limit 8? Do we validate with ST_MATURE?
+- where does this go, we need to assess the scaffolding: mod: {}
+
+## 03
+
+I want to change the ++/-- since it is not effective. I'm not sure where you got 6 per frame. Frame is meaningless. We need to look at wall clock. Let's go ahead and use the TTime.due instead of yours. We are going to simplify. You are right about the Uint8. but since it doesn't NEED all 256 values, we will use the first 128 for measure 1 and the second for measure 2. It will be like a swap table. One is always good one is always learning. and they can see each others data. ok? Unint8 is very small, but 255/2. Now you can "learn" into the bottom register as MATURE. the TOP can be a noise run, then a drift run, then a prediction run.
+
+## 04
+
+lets see 1/2. I know we could already gate !inPolar but i didn't want to throw gates everywhere when the architecture was changing and the time access was changing.
+I think we already do gate everything. BUT an elastic ring may be BETTER than a fuse.flush... like a replacement or evolution. We just have to test it a lot.
+
+I like that the swap-space has 3 learning patterns. Are there BETTER patterns to use? Can you IMPROVE the self-teaching formula from the log data? Often saying -6 or ++12 is a magic number. We did better with random test/learning., why not change the number to ++3 and then --8? It makes sense to perform a cheap little gradient descent until you converge better. We picked 3 training algorithms, i doubt they happened to be the 100% best and use perfect ranges.
+
+I want to keep the elastic ring SUPER CLEAN. It can fit material or geometry.
+
+can the array 0-255 take 4 layers of simultaneous data? preserve the top bit for the BEST CANDIDATE to ADVANCE. a sliding window in the elastic range.
+Remember things are always a little late, but they are NEVER EARLY. even if you shift the range forward .125ms every minute you wouldn't be wrong. do you see how we jitter, and if ANYTHING MATTERS IT MATTERS? but if it doesn't we don't care?
+reserve the top bit for key policy. make the elastic window a SENTINAL GUARD. IT IS THE FUSE.FLUSH PROVENANCE.
+
+## 05
+
+Should cc.Ring/Sentinel REPLACE fuse.flush eventually or be its orchestrator? I saw it identified Geometry well, but I did not see material. I saw the material waves for the tween easing in the original arrays. Have you looked at the arrays? I would be interested to see how the elastic rings conform to the waves. Is one ring 5s and another is 2.5s? aren't there 8 indexes, not 4 (like [^*7, 0, ^*7, 0])?
+
+# 261225
+
+## 01
+
+Lexical Corpus:
+
+- Taxonomy, Namespace, Mixin/Decorator, Role, CODE
+  (API, shape, signature, footprint)
+- Elastic ccRing (Cyclic Cadence) sentry, sentinel, hypervisor
+- surface, structure, pattern
+- stochastic, temporal, accumulate, latent, reproject, taps, weight, sample, cluster, bundle, neighbor, clamp, hash, ring
+- infect, ttl, wave/sweep, energy, fuzz
+
+## 02

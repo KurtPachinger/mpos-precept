@@ -1233,7 +1233,7 @@ const doTest = {
   },
   formatLog() {
     if (!this.reports.length) this.report(this.ui.durationMs, { invariants: this.invariants() });
-    const header = [`=== MPOS BATTERY LOG (${formatEstStamp()}) ===`, `Runs: ${this.reports.length} | UA: ${navigator.userAgent}`, ""];
+    const header = [`=== MPOS TEST LOG (${formatEstStamp()}) ===`, `Runs: ${this.reports.length} | UA: ${navigator.userAgent}`, ""];
     const blocks = this.reports.map((rep, idx) => {
       const invSummary = rep.invariants?.length ? rep.invariants.map((r) => `  [${r.pass ? "PASS" : "FAIL"}] ${r.name}`).join("\n") : "  (not executed)";
       const stageLines = rep.stages.map((s) => `  ${s.stage.padEnd(11)} calls=${String(s.calls).padStart(4)}  hz=${String(s.hz).padStart(5)}  avg=${s.avgMs.toFixed(3)}ms  max=${s.maxMs.toFixed(3)}ms  o16=${s.o16}  tot=${s.totMs.toFixed(1)}ms`).join("\n");
@@ -1261,7 +1261,7 @@ const doTest = {
     });
     return [...header, ...blocks].join("\n");
   },
-  getLog(filename = `${formatEstStamp()}_battery.log`) {
+  getLog(filename = `_test_${formatEstStamp()}_.log`) {
     const content = this.formatLog();
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
