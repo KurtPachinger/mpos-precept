@@ -1,0 +1,947 @@
+=== MPOS TEST LOG (20261226_0202EST) ===
+Runs: 15 | UA: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0
+
+--- Run #1: xml_suite.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":8,"leakedDirty":0,"activeFuses":84,"simhashHits":372}
+Stages:
+  sync        calls= 178  hz=  8.8  avg=13.803ms  max=52.000ms  o16=52  tot=2457.0ms
+  rate        calls= 177  hz=  8.8  avg=7.305ms  max=23.000ms  o16=30  tot=1293.0ms
+  css         calls=36896  hz=1828.5  avg=0.024ms  max=1.000ms  o16=0  tot=894.0ms
+  atlas       calls= 302  hz=   15  avg=0.732ms  max=5.000ms  o16=0  tot=221.0ms
+  transforms  calls= 423  hz=   21  avg=6.837ms  max=25.000ms  o16=2  tot=2892.0ms
+  box         calls=31484  hz=1560.3  avg=0.004ms  max=4.000ms  o16=0  tot=123.0ms
+  render      calls= 424  hz=   21  avg=5.981ms  max=24.000ms  o16=1  tot=2536.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":8,"rev":0,"trim":75,"bleed":0,"lod":[166,5,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"13 pools / 30 saved","up":259,"decodes":1137,"decodeMaxMs":476,"svgDispatches":1273,"simhashHits":372,"svgHz":63.1,"decodeAvgMs":151,"upHz":12.8,"gpuUploads":"box=359 rgb=25 uv=423","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":129,"allMs":1703}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":2.38,"qAvg":0.947,"qMin":0.327,"clk":{"gate":175,"pp":172,"sub":2,"fuse":49,"qMin":0.327,"qSum":168.51899999999998,"qN":178},"bloom":{"none":29967,"green":513,"red":2904,"brown":383}}
+Perf/Kinematics: {"avgAreaPx":20339,"areaThroughputPxSec":87021988,"reposHz":75.1,"under16Pct":70.8}
+Taxonomy/CC: {"canon":556,"mature":5313,"cyclic":5864,"cadence":5364,"box90":0,"pureScroll":0,"pools":128,"poolHits":5187}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  255:MP(poster)         seen=  1  q=abc222af  XFORM=[0,^*~7,0,^~3,^~4,0,^~4,0,^~4,0,~2,^*~7,0,^~6,0,^~6] 4096ms (s=2)  ATLAS=[^*~7,0,^~4,0,0,0,0,0,0,0,^~6,0,^*~7,0,^~6,0] 4096ms (s=2)
+  253:MP(poster)         seen=  1  q=abc222af  XFORM=[0,^*~7,0,^~3,^~3,0,^~4,0,^~3,0,~2,^*~7,0,^~6,0,^~6] 4096ms (s=2)  ATLAS=[^*~7,0,^~4,0,0,0,0,0,0,0,^~6,0,^*~7,0,^~6,0] 4096ms (s=2)
+  253:MP(poster)         seen= 12  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~7,0,*~7] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~6,0,^~6,0,^*~7,0,^*~7,0,*~6,0,~5,0] 4096ms (s=5)
+  253:MP(poster)         seen=  4  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~7,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~6,0,^~6,0,^*~7,0,^*~7,0,*~6,0,~5,0] 4096ms (s=5)
+  255:MP(poster)         seen=  2  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~6,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~7,0,^~6,0,^*~7,0,^*~7,0,*~6,0,~5,0] 4096ms (s=5)
+  253:MP(poster)         seen=  5  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~6,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~6,0,^~6,0,^*~7,0,^*~7,0,*~6,0,~5,0] 4096ms (s=5)
+  255:MP(poster)         seen= 12  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~7,0,*~7] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~7,0,^~6,0,^*~7,0,^*~7,0,*~7,0,~5,0] 4096ms (s=5)
+  255:MP(poster)         seen=  4  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~7,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~7,0,^~6,0,^*~7,0,^*~7,0,*~7,0,~5,0] 4096ms (s=5)
+  255:MP(poster)         seen=  3  q=efd011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~7,0,*~6,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~7,0,^~6,0,^*~7,0,^*~7,0,*~7,0,~5,0] 4096ms (s=5)
+  255:MP(poster)         seen=  2  q=efc011ff  XFORM=[0,*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^~3,*~6,0,*~6,0,*~6] 4096ms (s=8)  ATLAS=[^*~7,0,*~7,0,^~7,0,^~6,0,^*~7,0,^~7,0,*~6,0,~5,0] 4096ms (s=4)
+Top toSvg Hotspots:
+  2:H2(native)             count=160 (7.9/s)
+  10:UL(poster)            count=122 (6/s)
+  91:P(poster)             count=119 (5.9/s)
+  220:IMG(poster)          count=112 (5.6/s)
+  68:MP(self)              count=110 (5.5/s)
+  70:MP(self)              count=109 (5.4/s)
+  254:MP(self)             count=108 (5.4/s)
+  256:SPAN(poster)         count=53 (2.6/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   129ms  firstPaint   paint=1/140
+  +   131ms  audit        15/15 passed
+  +  1703ms  allPainted   paint=138 dirty=8 tot=140
+  + 10038ms  due          test_base status=complete jitter=+38.0ms
+  + 10084ms  spawnFlood   cells=12 chainDepth=4
+  + 15122ms  due          test_flood status=complete jitter=+38.0ms
+  + 15161ms  spawnLoaders count=24
+  + 15772ms  loadersDone  24/24 in 637.0ms
+  + 20165ms  due          test_loaders status=complete jitter=+3.0ms
+  + 20178ms  report       elapsed=20.18s
+
+--- Run #2: xml_suite.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":7,"leakedDirty":0,"activeFuses":84,"simhashHits":312}
+Stages:
+  sync        calls= 150  hz=  7.4  avg=13.527ms  max=29.000ms  o16=45  tot=2029.0ms
+  rate        calls= 152  hz=  7.5  avg=7.592ms  max=19.000ms  o16=16  tot=1154.0ms
+  css         calls=37257  hz=1831.4  avg=0.019ms  max=1.000ms  o16=0  tot=708.0ms
+  atlas       calls= 296  hz= 14.5  avg=0.635ms  max=3.000ms  o16=0  tot=188.0ms
+  transforms  calls= 310  hz= 15.2  avg=6.006ms  max=12.000ms  o16=0  tot=1862.0ms
+  box         calls=30421  hz=1495.3  avg=0.002ms  max=1.000ms  o16=0  tot=56.0ms
+  render      calls= 310  hz= 15.2  avg=5.365ms  max=11.000ms  o16=0  tot=1663.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":7,"rev":0,"trim":75,"bleed":0,"lod":[166,5,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"13 pools / 30 saved","up":172,"decodes":1156,"decodeMaxMs":434,"svgDispatches":1307,"simhashHits":312,"svgHz":64.2,"decodeAvgMs":143.54,"upHz":8.5,"gpuUploads":"box=306 rgb=21 uv=310","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":2.07,"qAvg":0.96,"qMin":0.668,"clk":{"gate":150,"pp":147,"sub":0,"fuse":44,"qMin":0.668,"qSum":143.96799999999996,"qN":150},"bloom":{"none":25467,"green":462,"red":2711,"brown":328}}
+Perf/Kinematics: {"avgAreaPx":20438,"areaThroughputPxSec":72214103,"reposHz":76.5,"under16Pct":70}
+Taxonomy/CC: {"canon":279,"mature":5378,"cyclic":5461,"cadence":4605,"box90":0,"pureScroll":2,"pools":148,"poolHits":10366}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  253:MP(poster)         seen=  6  q=ffc010ff  XFORM=[0,*~7,0,*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[^*~7,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  6  q=ffc010ff  XFORM=[0,*~7,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[^*~7,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  2  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[^*~7,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  2  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[^*~6,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  2  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  4  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=7)
+  253:MP(poster)         seen=  8  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,*~5,0] 4096ms (s=7)
+  253:MP(poster)         seen=  3  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~6,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~7,0,*~5,0] 4096ms (s=7)
+  255:MP(poster)         seen=  1  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~6,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,^*~6,0,*~5,0] 4096ms (s=7)
+  253:MP(poster)         seen=  2  q=ffc010ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~6,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~4,0,^*~7,0,~3,0,^*~7,0,^*~7,0,*~5,0,*~5,0] 4096ms (s=7)
+Top toSvg Hotspots:
+  2:H2(native)             count=143 (7/s)
+  10:UL(poster)            count=143 (7/s)
+  91:P(poster)             count=142 (7/s)
+  220:IMG(poster)          count=140 (6.9/s)
+  68:MP(self)              count=138 (6.8/s)
+  70:MP(self)              count=137 (6.7/s)
+  254:MP(self)             count=130 (6.4/s)
+  72:SPAN(poster)          count=53 (2.6/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=139/140
+  +     1ms  allPainted   paint=139 dirty=9 tot=140
+  +     1ms  audit        15/15 passed
+  + 10048ms  due          test_base status=complete jitter=+48.0ms
+  + 10084ms  spawnFlood   cells=12 chainDepth=4
+  + 15199ms  due          test_flood status=expired jitter=+114.0ms
+  + 15241ms  spawnLoaders count=24
+  + 15817ms  loadersDone  24/24 in 604.0ms
+  + 20332ms  due          test_loaders status=expired jitter=+90.0ms
+  + 20344ms  report       elapsed=20.34s
+
+--- Run #3: xml_suite.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":179,"atlasSet":170,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":6,"leakedDirty":0,"activeFuses":84,"simhashHits":258}
+Stages:
+  sync        calls= 240  hz= 11.8  avg=12.896ms  max=46.000ms  o16=53  tot=3095.0ms
+  rate        calls= 242  hz= 11.9  avg=7.459ms  max=25.000ms  o16=40  tot=1805.0ms
+  css         calls=19602  hz=964.8  avg=0.050ms  max=2.000ms  o16=0  tot=981.0ms
+  atlas       calls= 243  hz=   12  avg=0.514ms  max=4.000ms  o16=0  tot=125.0ms
+  transforms  calls= 415  hz= 20.4  avg=5.234ms  max=20.000ms  o16=2  tot=2172.0ms
+  box         calls=12988  hz=639.3  avg=0.004ms  max=1.000ms  o16=0  tot=56.0ms
+  render      calls= 415  hz= 20.4  avg=4.781ms  max=19.000ms  o16=1  tot=1984.0ms
+Atlas/GPU: {"tot":140,"key":204,"alloc":140,"paint":139,"dirty":6,"rev":0,"trim":75,"bleed":0,"lod":[166,5,0],"mips":{"+0.25":101,"+0.50":36,"+1.00":3,"+2.00":0},"shared":"13 pools / 30 saved","up":188,"decodes":861,"decodeMaxMs":394,"svgDispatches":879,"simhashHits":258,"svgHz":43.3,"decodeAvgMs":136.83,"upHz":9.3,"gpuUploads":"box=410 rgb=20 uv=415","lastFloats":{"box":2736,"rgb":513,"uv":513},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.73,"qAvg":0.961,"qMin":0.449,"clk":{"gate":244,"pp":210,"sub":0,"fuse":52,"qMin":0.449,"qSum":234.58800000000005,"qN":244},"bloom":{"none":40751,"green":529,"red":4155,"brown":556}}
+Perf/Kinematics: {"avgAreaPx":20333,"areaThroughputPxSec":90964095,"reposHz":107.7,"under16Pct":77.9}
+Taxonomy/CC: {"canon":585,"mature":8746,"cyclic":9177,"cadence":8285,"box90":0,"pureScroll":9,"pools":168,"poolHits":16791}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  253:MP(poster)         seen= 10  q=ffc000ff  XFORM=[0,*~7,0,*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~4,0,*~3,0,*~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen=  4  q=ffc000ff  XFORM=[0,*~7,0,*~7,*~6,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~4,0,*~3,0,*~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen= 10  q=ffc000ff  XFORM=[0,*~7,0,*~6,*~6,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~4,0,*~3,0,*~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen= 18  q=ffc000ff  XFORM=[0,*~6,0,*~6,*~6,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~4,0,*~3,0,*~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen=  4  q=ffc000ff  XFORM=[0,*~6,0,*~6,*~6,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~6] 4096ms (s=9)  ATLAS=[*~4,0,*~3,0,*~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen=  4  q=ffc000ff  XFORM=[0,*~7,0,*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen= 14  q=ffc000ff  XFORM=[0,*~7,0,*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~7,0,*~6,0,*~6,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen=  8  q=ffc000ff  XFORM=[0,*~7,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~7,0,*~6,0,*~6,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen= 14  q=ffc000ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~7] 4096ms (s=9)  ATLAS=[*~7,0,*~6,0,*~6,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+  253:MP(poster)         seen=  6  q=ffc000ff  XFORM=[0,*~6,0,*~6,*~7,0,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,*~6] 4096ms (s=9)  ATLAS=[*~7,0,*~6,0,*~6,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 4096ms (s=8)
+Top toSvg Hotspots:
+  2:H2(native)             count=144 (7.1/s)
+  91:P(poster)             count=135 (6.6/s)
+  10:UL(poster)            count=129 (6.3/s)
+  256:SPAN(poster)         count=54 (2.7/s)
+  72:SPAN(poster)          count=50 (2.5/s)
+  255:MP(poster)           count=47 (2.3/s)
+  71:MP(poster)            count=47 (2.3/s)
+  253:MP(poster)           count=46 (2.3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=139/140
+  +     2ms  allPainted   paint=139 dirty=8 tot=140
+  +     2ms  audit        15/15 passed
+  + 10070ms  due          test_base status=expired jitter=+70.0ms
+  + 10118ms  spawnFlood   cells=12 chainDepth=4
+  + 15201ms  due          test_flood status=expired jitter=+82.0ms
+  + 15253ms  spawnLoaders count=24
+  + 15708ms  loadersDone  24/24 in 481.0ms
+  + 20303ms  due          test_loaders status=complete jitter=+49.0ms
+  + 20317ms  report       elapsed=20.32s
+
+--- Run #4: xml_game.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":17,"inFlight":12,"leakedDirty":0,"activeFuses":42,"simhashHits":367}
+Stages:
+  sync        calls= 365  hz= 18.2  avg=4.964ms  max=30.000ms  o16=1  tot=1812.0ms
+  rate        calls= 365  hz= 18.2  avg=3.077ms  max=9.000ms  o16=0  tot=1123.0ms
+  css         calls=33623  hz=1673.1  avg=0.022ms  max=1.000ms  o16=0  tot=743.0ms
+  atlas       calls= 727  hz= 36.2  avg=0.560ms  max=3.000ms  o16=0  tot=407.0ms
+  transforms  calls= 727  hz= 36.2  avg=3.058ms  max=23.000ms  o16=1  tot=2223.0ms
+  box         calls=33530  hz=1668.5  avg=0.005ms  max=2.000ms  o16=0  tot=160.0ms
+  render      calls= 727  hz= 36.2  avg=2.685ms  max=22.000ms  o16=1  tot=1952.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":28,"paint":28,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[34,0,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":378,"decodes":4306,"decodeMaxMs":258,"svgDispatches":4345,"simhashHits":367,"svgHz":216.2,"decodeAvgMs":54.56,"upHz":18.8,"gpuUploads":"box=726 rgb=2 uv=726","lastFloats":{"box":544,"rgb":162,"uv":102},"firstMs":51,"allMs":352}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.99,"qAvg":0.999,"qMin":0.556,"clk":{"gate":363,"pp":362,"sub":2,"fuse":59,"qMin":0.556,"qSum":364.556,"qN":365},"bloom":{"none":1976,"green":21,"red":16898,"brown":308}}
+Perf/Kinematics: {"avgAreaPx":13432,"areaThroughputPxSec":54716429,"reposHz":43.2,"under16Pct":99.7}
+Taxonomy/CC: {"canon":1211,"mature":16361,"cyclic":17091,"cadence":2704,"box90":1460,"pureScroll":0,"pools":68,"poolHits":5705}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  13:MP(self)            seen= 74  q=0bfd0000  XFORM=[^*~7,0,^*~7,0,*~7,0,^*~7,0,^~5,^*~7,0,^*~7,0,^~4,^~5,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~4,0] 2048ms (s=7)
+  13:MP(self)            seen= 37  q=0afd0000  XFORM=[^*~7,0,^*~7,0,*~7,0,^*~7,0,^~3,^*~7,0,^*~7,0,^~4,^~5,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,~4,0] 2048ms (s=6)
+  57:MP(self)            seen= 40  q=ffffffbf  XFORM=[^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0] 1024ms (s=8)  ATLAS=[0,^*~7,0,^~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 2048ms (s=7)
+  57:MP(self)            seen= 20  q=fffffebf  XFORM=[^*~7,0,^*~7,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0] 1024ms (s=7)  ATLAS=[0,^*~7,0,^~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 2048ms (s=7)
+  13:MP(self)            seen= 37  q=0aff0000  XFORM=[^*~7,0,^*~7,0,*~7,0,^*~7,0,1,^*~7,0,^*~7,0,^~4,^~5,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~4,0,~4,0] 2048ms (s=6)
+  13:MP(self)            seen= 37  q=0aff1000  XFORM=[^*~7,0,^*~7,0,*~7,0,^~6,0,1,^*~7,0,^*~7,0,^~4,^~5,0] 1024ms (s=5)  ATLAS=[^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~4,0,~4,0] 2048ms (s=6)
+  57:MP(self)            seen= 20  q=fffbfebf  XFORM=[^*~7,0,^*~7,0,~4,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0] 1024ms (s=7)  ATLAS=[0,^*~7,0,^~7,0,^*~7,0,^*~7,0,^~6,0,*~7,0,*~7,0,*~7] 2048ms (s=6)
+  57:MP(self)            seen= 20  q=fffbfeaf  XFORM=[^*~7,0,^~6,0,~4,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[0,^*~7,0,^~7,0,^*~7,0,^*~7,0,^~4,0,*~7,0,*~7,0,*~7] 2048ms (s=6)
+  92:OBJECT(loader)      seen= 16  q=faf6bfea  XFORM=[^~4,0,^~6,0,^*~7,0,^*~7,0,~2,^~3,*~7,0,^~6,0,^*~7,0] 1024ms (s=4)  ATLAS=[0,^~6,0,^*~7,0,^*~7,0,~4,0,*~7,0,*~7,0,^~7,0,^*~7] 2048ms (s=5)
+  13:MP(self)            seen= 37  q=0aef1000  XFORM=[^*~7,0,^*~7,0,*~7,0,~4,0,1,^*~7,0,^*~7,0,^~4,^~5,0] 1024ms (s=5)  ATLAS=[^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,~4,0,~4,0] 2048ms (s=5)
+Top toSvg Hotspots:
+  21:DIV(poster)           count=349 (17.4/s)
+  46:SECTION(native)       count=348 (17.3/s)
+  22:HR(poster)            count=315 (15.7/s)
+  24:DIV(poster)           count=315 (15.7/s)
+  26:HR(poster)            count=315 (15.7/s)
+  23:HR(poster)            count=314 (15.6/s)
+  25:HR(poster)            count=314 (15.6/s)
+  27:HR(poster)            count=314 (15.6/s)
+Trace:
+  +     0ms  reset        reload=true
+  +    52ms  firstPaint   paint=1/32
+  +    52ms  audit        15/15 passed
+  +   352ms  allPainted   paint=28 dirty=12 tot=32
+  + 10023ms  due          test_base status=complete jitter=+23.0ms
+  + 10043ms  spawnFlood   cells=12 chainDepth=4
+  + 15052ms  due          test_flood status=complete jitter=+9.0ms
+  + 15084ms  spawnLoaders count=24
+  + 15401ms  loadersDone  24/24 in 341.0ms
+  + 20090ms  due          test_loaders status=complete jitter=+6.0ms
+  + 20096ms  report       elapsed=20.10s
+
+--- Run #5: xml_game.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":17,"inFlight":12,"leakedDirty":0,"activeFuses":42,"simhashHits":290}
+Stages:
+  sync        calls= 419  hz= 20.8  avg=6.141ms  max=23.000ms  o16=2  tot=2573.0ms
+  rate        calls= 419  hz= 20.8  avg=3.589ms  max=10.000ms  o16=0  tot=1504.0ms
+  css         calls=26878  hz=1336.1  avg=0.031ms  max=2.000ms  o16=0  tot=824.0ms
+  atlas       calls= 422  hz=   21  avg=0.713ms  max=3.000ms  o16=0  tot=301.0ms
+  transforms  calls= 794  hz= 39.5  avg=3.004ms  max=13.000ms  o16=0  tot=2385.0ms
+  box         calls=41006  hz=2038.4  avg=0.003ms  max=2.000ms  o16=0  tot=124.0ms
+  render      calls= 794  hz= 39.5  avg=2.694ms  max=10.000ms  o16=0  tot=2139.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":28,"paint":28,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[34,0,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":391,"decodes":4212,"decodeMaxMs":355,"svgDispatches":4221,"simhashHits":290,"svgHz":209.8,"decodeAvgMs":51.45,"upHz":19.4,"gpuUploads":"box=794 rgb=0 uv=794","lastFloats":{"box":544,"rgb":0,"uv":102},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.89,"qAvg":1,"qMin":0.891,"clk":{"gate":414,"pp":373,"sub":5,"fuse":62,"qMin":0.891,"qSum":418.89099999999996,"qN":419},"bloom":{"none":2336,"green":3,"red":19645,"brown":314}}
+Perf/Kinematics: {"avgAreaPx":13416,"areaThroughputPxSec":51034702,"reposHz":73.8,"under16Pct":99.5}
+Taxonomy/CC: {"canon":1425,"mature":19611,"cyclic":19971,"cadence":2324,"box90":1676,"pureScroll":0,"pools":88,"poolHits":10145}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  148:SPAN(loader)       seen= 48  q=00400c00  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7] 2048ms (s=7)
+  148:SPAN(loader)       seen= 16  q=40400c00  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,~6] 2048ms (s=6)
+  115:MP(self)           seen= 60  q=ffffffff  XFORM=[0,^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7] 1024ms (s=8)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=8)
+  148:SPAN(loader)       seen= 16  q=44400c00  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,^~6,0,*~7] 1024ms (s=6)  ATLAS=[0,^*~7,0,*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,~6] 2048ms (s=6)
+  150:OBJECT(loader)     seen= 16  q=02eff800  XFORM=[0,^*~7,0,*~7,0,^~5,*~7,0,^*~7,0,^~5,0,~2,^*~7,0,*~7] 1024ms (s=6)  ATLAS=[0,^*~7,0,^*~7,0,1,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7] 2048ms (s=7)
+  150:OBJECT(loader)     seen=  8  q=02eff800  XFORM=[0,^*~7,0,*~7,0,^~3,*~7,0,^*~7,0,^~5,0,~2,^*~7,0,*~7] 1024ms (s=6)  ATLAS=[0,^*~7,0,^*~7,0,1,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7] 2048ms (s=7)
+  115:MP(self)           seen= 20  q=bfffefff  XFORM=[0,^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~6] 1024ms (s=7)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^~6,0,*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=7)
+  115:MP(self)           seen= 20  q=bbffefff  XFORM=[0,^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,~6] 1024ms (s=6)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^~4,0,*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=7)
+  148:SPAN(loader)       seen= 16  q=40400c00  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,~4,0,*~7] 1024ms (s=6)  ATLAS=[0,^*~7,0,*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^~6,0,~6] 2048ms (s=5)
+  115:MP(self)           seen= 20  q=bbbb88ca  XFORM=[0,^~6,0,^*~7,0,^~6,0,^~4,0,^~4,0,^~4,0,^~4,0,^~6] 1024ms (s=1)  ATLAS=[^~6,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+Top toSvg Hotspots:
+  22:HR(poster)            count=318 (15.8/s)
+  23:HR(poster)            count=316 (15.7/s)
+  21:DIV(poster)           count=315 (15.7/s)
+  25:HR(poster)            count=315 (15.7/s)
+  26:HR(poster)            count=312 (15.5/s)
+  24:DIV(poster)           count=307 (15.3/s)
+  27:HR(poster)            count=307 (15.3/s)
+  41:HR(poster)            count=305 (15.2/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=28/32
+  +     1ms  allPainted   paint=28 dirty=13 tot=32
+  +     1ms  audit        15/15 passed
+  + 10038ms  due          test_base status=complete jitter=+38.0ms
+  + 10065ms  spawnFlood   cells=12 chainDepth=4
+  + 15071ms  due          test_flood status=complete jitter=+6.0ms
+  + 15099ms  spawnLoaders count=24
+  + 15490ms  loadersDone  24/24 in 410.0ms
+  + 20108ms  due          test_loaders status=complete jitter=+9.0ms
+  + 20117ms  report       elapsed=20.12s
+
+--- Run #6: xml_game.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":42,"atlasSet":33,"otherSet":9,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":13,"inFlight":12,"leakedDirty":0,"activeFuses":42,"simhashHits":293}
+Stages:
+  sync        calls= 427  hz= 21.1  avg=5.810ms  max=15.000ms  o16=0  tot=2481.0ms
+  rate        calls= 429  hz= 21.2  avg=3.394ms  max=8.000ms  o16=0  tot=1456.0ms
+  css         calls=27316  hz=1352.2  avg=0.028ms  max=2.000ms  o16=0  tot=763.0ms
+  atlas       calls= 430  hz= 21.3  avg=0.726ms  max=4.000ms  o16=0  tot=312.0ms
+  transforms  calls= 804  hz= 39.8  avg=2.867ms  max=18.000ms  o16=1  tot=2305.0ms
+  box         calls=41613  hz=2059.9  avg=0.003ms  max=1.000ms  o16=0  tot=120.0ms
+  render      calls= 804  hz= 39.8  avg=2.583ms  max=15.000ms  o16=0  tot=2077.0ms
+Atlas/GPU: {"tot":32,"key":67,"alloc":32,"paint":32,"dirty":12,"rev":0,"trim":33,"bleed":0,"lod":[32,2,0],"mips":{"+0.25":16,"+0.50":15,"+1.00":1,"+2.00":0},"shared":"8 pools / 12 saved","up":393,"decodes":4289,"decodeMaxMs":332,"svgDispatches":4301,"simhashHits":293,"svgHz":212.9,"decodeAvgMs":50.56,"upHz":19.5,"gpuUploads":"box=804 rgb=0 uv=804","lastFloats":{"box":544,"rgb":0,"uv":102},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.88,"qAvg":1,"qMin":1,"clk":{"gate":431,"pp":379,"sub":0,"fuse":62,"qMin":1,"qSum":431,"qN":431},"bloom":{"none":2363,"green":3,"red":20184,"brown":323}}
+Perf/Kinematics: {"avgAreaPx":13407,"areaThroughputPxSec":51832863,"reposHz":75.8,"under16Pct":100}
+Taxonomy/CC: {"canon":1465,"mature":20001,"cyclic":20814,"cadence":3357,"box90":1716,"pureScroll":0,"pools":108,"poolHits":14674}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  173:MP(self)           seen= 40  q=00000000  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7] 1024ms (s=8)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=8)
+  173:MP(self)           seen= 20  q=00040000  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^~6,0,^*~7,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=8)
+  173:MP(self)           seen= 40  q=00040000  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,~4,0,^*~7,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=8)
+  173:MP(self)           seen= 20  q=00040040  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,~4,0,^*~7,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,^~4,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=7)
+  173:MP(self)           seen= 20  q=00040040  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,~4,0,^*~7,0,^*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,^*~7,0,^~6,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=7)
+  208:OBJECT(loader)     seen= 16  q=0000b130  XFORM=[^*~7,0,^*~7,0,^~7,0,0,^~4,*~7,0,*~7,0,*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=7)
+  208:OBJECT(loader)     seen=  4  q=0100b130  XFORM=[^*~7,0,^*~7,0,^~7,0,0,^~4,*~7,0,*~7,0,*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,^*~7,0] 2048ms (s=6)
+  206:SPAN(loader)       seen= 32  q=ff33b1ff  XFORM=[^*~7,0,^*~7,0,^~7,0,0,^~4,*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[0,*~7,0,^*~7,*~7,0,^*~7,0,0,0,0,0,0,^*~7,0,*~7] 4096ms (s=6)
+  173:MP(self)           seen= 20  q=00040440  XFORM=[0,^*~7,0,^*~7,0,^~6,0,*~7,0,~4,0,^*~7,0,^*~7,0,*~7] 1024ms (s=6)  ATLAS=[0,^*~7,0,~2,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7,0,^*~7] 2048ms (s=7)
+  208:OBJECT(loader)     seen=  4  q=0110b130  XFORM=[^*~7,0,^*~7,0,^~7,0,0,^~4,*~7,0,~6,0,*~7,0,^*~7,0] 1024ms (s=5)  ATLAS=[*~7,0,1,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,^*~7,0] 2048ms (s=6)
+Top toSvg Hotspots:
+  22:HR(poster)            count=321 (15.9/s)
+  21:DIV(poster)           count=319 (15.8/s)
+  23:HR(poster)            count=319 (15.8/s)
+  25:HR(poster)            count=316 (15.6/s)
+  26:HR(poster)            count=313 (15.5/s)
+  24:DIV(poster)           count=311 (15.4/s)
+  27:HR(poster)            count=311 (15.4/s)
+  41:HR(poster)            count=310 (15.3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=28/32
+  +     1ms  allPainted   paint=28 dirty=13 tot=32
+  +     2ms  audit        15/15 passed
+  + 10035ms  due          test_base status=complete jitter=+34.0ms
+  + 10057ms  spawnFlood   cells=12 chainDepth=4
+  + 15110ms  due          test_flood status=complete jitter=+53.0ms
+  + 15141ms  spawnLoaders count=24
+  + 15462ms  loadersDone  24/24 in 343.0ms
+  + 20192ms  due          test_loaders status=complete jitter=+51.0ms
+  + 20201ms  report       elapsed=20.20s
+
+--- Run #7: xml_slide.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":11,"leakedDirty":0,"activeFuses":31,"simhashHits":436}
+Stages:
+  sync        calls= 422  hz= 20.9  avg=4.019ms  max=10.000ms  o16=0  tot=1696.0ms
+  rate        calls= 422  hz= 20.9  avg=2.299ms  max=7.000ms  o16=0  tot=970.0ms
+  css         calls=34624  hz= 1711  avg=0.020ms  max=1.000ms  o16=0  tot=682.0ms
+  atlas       calls= 870  hz=   43  avg=0.645ms  max=3.000ms  o16=0  tot=561.0ms
+  transforms  calls= 950  hz= 46.9  avg=2.978ms  max=17.000ms  o16=1  tot=2829.0ms
+  box         calls=38134  hz=1884.5  avg=0.003ms  max=1.000ms  o16=0  tot=104.0ms
+  render      calls= 952  hz=   47  avg=2.756ms  max=24.000ms  o16=2  tot=2624.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":11,"rev":0,"trim":32,"bleed":0,"lod":[31,1,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":527,"decodes":6156,"decodeMaxMs":337,"svgDispatches":6175,"simhashHits":436,"svgHz":305.1,"decodeAvgMs":37.5,"upHz":26,"gpuUploads":"box=949 rgb=23 uv=949","lastFloats":{"box":512,"rgb":96,"uv":96},"firstMs":51,"allMs":165}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":2.25,"qAvg":1,"qMin":1,"clk":{"gate":420,"pp":420,"sub":2,"fuse":63,"qMin":1,"qSum":422,"qN":422},"bloom":{"none":2727,"green":4,"red":14558,"brown":356}}
+Perf/Kinematics: {"avgAreaPx":26989,"areaThroughputPxSec":129524027,"reposHz":23,"under16Pct":100}
+Taxonomy/CC: {"canon":1230,"mature":14039,"cyclic":14954,"cadence":11882,"box90":0,"pureScroll":25,"pools":62,"poolHits":5921}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  75:OBJECT(loader)      seen= 24  q=4000ffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7] 1024ms (s=8)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~7,0,1,^*~7,0,^*~7,0,^*~7,0,^~6] 2048ms (s=7)
+  73:SPAN(loader)        seen= 32  q=10bfffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~5,*~7,0,^~6,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0] 2048ms (s=8)
+  75:OBJECT(loader)      seen=  8  q=0000ffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6] 1024ms (s=7)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~7,0,1,^*~7,0,^*~7,0,^*~7,0,^~6] 2048ms (s=7)
+  73:SPAN(loader)        seen= 16  q=00bfffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~3,*~7,0,^~6,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~6,0] 2048ms (s=7)
+  75:OBJECT(loader)      seen=  8  q=0000ffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,~4] 1024ms (s=7)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~7,0,1,^*~7,0,^*~7,0,^*~7,0,^~4] 2048ms (s=7)
+  73:SPAN(loader)        seen= 16  q=013fffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,1,*~7,0,^~6,0] 1024ms (s=6)  ATLAS=[^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,~6,0] 2048ms (s=6)
+  75:OBJECT(loader)      seen=  8  q=0000ffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,~4] 1024ms (s=7)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~7,0,1,^*~7,0,^*~7,0,^*~7,0,~2] 2048ms (s=7)
+  7:H3(poster)           seen= 72  q=f4000002  XFORM=[~2,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^~5,*~7,0] 1024ms (s=7)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7] 2048ms (s=8)
+  7:H3(poster)           seen= 24  q=f4000002  XFORM=[~2,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^~3,*~7,0] 1024ms (s=7)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,^*~7] 2048ms (s=8)
+  73:SPAN(loader)        seen= 16  q=013bffff  XFORM=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,1,*~7,0,^~6,0] 1024ms (s=5)  ATLAS=[^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,~6,0] 2048ms (s=6)
+Top toSvg Hotspots:
+  20:P(poster)             count=514 (25.4/s)
+  21:P(poster)             count=511 (25.3/s)
+  24:P(poster)             count=493 (24.4/s)
+  2:FIGURE(poster)         count=409 (20.2/s)
+  26:LI(poster)            count=402 (19.9/s)
+  27:LI(poster)            count=394 (19.5/s)
+  23:H2(poster)            count=307 (15.2/s)
+  28:LI(poster)            count=278 (13.7/s)
+Trace:
+  +     0ms  reset        reload=true
+  +    51ms  firstPaint   paint=1/28
+  +    52ms  audit        15/15 passed
+  +   165ms  allPainted   paint=17 dirty=12 tot=28
+  + 10043ms  due          test_base status=complete jitter=+43.0ms
+  + 10065ms  spawnFlood   cells=12 chainDepth=4
+  + 15179ms  due          test_flood status=expired jitter=+114.0ms
+  + 15207ms  spawnLoaders count=24
+  + 15565ms  loadersDone  24/24 in 379.0ms
+  + 20230ms  due          test_loaders status=complete jitter=+23.0ms
+  + 20236ms  report       elapsed=20.24s
+
+--- Run #8: xml_slide.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":10,"leakedDirty":0,"activeFuses":31,"simhashHits":386}
+Stages:
+  sync        calls= 676  hz= 33.6  avg=4.337ms  max=17.000ms  o16=1  tot=2932.0ms
+  rate        calls= 676  hz= 33.6  avg=2.280ms  max=9.000ms  o16=0  tot=1541.0ms
+  css         calls=32942  hz=1636.5  avg=0.028ms  max=2.000ms  o16=0  tot=922.0ms
+  atlas       calls= 695  hz= 34.5  avg=0.616ms  max=4.000ms  o16=0  tot=428.0ms
+  transforms  calls=1232  hz= 61.2  avg=2.593ms  max=10.000ms  o16=0  tot=3195.0ms
+  box         calls=49932  hz=2480.5  avg=0.003ms  max=1.000ms  o16=0  tot=159.0ms
+  render      calls=1232  hz= 61.2  avg=2.330ms  max=8.000ms  o16=0  tot=2871.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":10,"rev":0,"trim":32,"bleed":0,"lod":[31,1,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":570,"decodes":5338,"decodeMaxMs":327,"svgDispatches":5344,"simhashHits":386,"svgHz":265.5,"decodeAvgMs":33.91,"upHz":28.3,"gpuUploads":"box=1232 rgb=19 uv=1232","lastFloats":{"box":512,"rgb":156,"uv":96},"firstMs":0,"allMs":0}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.82,"qAvg":1,"qMin":1,"clk":{"gate":584,"pp":426,"sub":92,"fuse":68,"qMin":1,"qSum":676,"qN":676},"bloom":{"none":4369,"green":3,"red":22493,"brown":583}}
+Perf/Kinematics: {"avgAreaPx":27317,"areaThroughputPxSec":157666243,"reposHz":35.7,"under16Pct":99.9}
+Taxonomy/CC: {"canon":3028,"mature":25254,"cyclic":26430,"cadence":25795,"box90":0,"pureScroll":34,"pools":82,"poolHits":10582}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  131:SPAN(loader)       seen= 16  q=00088840  XFORM=[0,^*~7,0,^*~7,0,^~6,0,^~4,0,^~4,0,^~6,0,^*~7,0,^*~7] 1024ms (s=4)  ATLAS=[0,^*~7,0,^~4,0,0,0,0,0,0,0,^~6,0,^*~7,0,^*~7] 2048ms (s=3)
+  131:SPAN(loader)       seen= 64  q=00000000  XFORM=[0,^*~7,0,*~7,0,*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 1024ms (s=8)  ATLAS=[0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7] 2048ms (s=8)
+  98:MP(self)            seen=120  q=03010031  XFORM=[^~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=7)  ATLAS=[^*~7,0,0,0,*~7,0,^*~7,0,~6,0,*~7,0,0,0,^*~7,0] 4096ms (s=5)
+  131:SPAN(loader)       seen= 48  q=00000400  XFORM=[0,^*~7,0,*~7,0,~6,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7] 2048ms (s=8)
+  131:SPAN(loader)       seen= 16  q=00040400  XFORM=[0,^*~7,0,*~7,0,~6,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~4,0,^*~7,0,*~7,0,*~7] 2048ms (s=7)
+  131:SPAN(loader)       seen= 16  q=00088840  XFORM=[0,^*~7,0,^*~7,0,^~4,0,^~4,0,^~4,0,^~6,0,^*~7,0,^*~7] 1024ms (s=4)  ATLAS=[0,^*~7,0,~2,0,0,0,0,0,0,0,^~6,0,^*~7,0,^*~7] 2048ms (s=3)
+  98:MP(self)            seen= 20  q=03010131  XFORM=[^~7,0,^*~7,0,^~6,0,^*~7,0,*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[^*~7,0,0,0,*~7,0,^*~7,0,~6,0,*~7,0,0,0,^*~7,0] 4096ms (s=5)
+  131:SPAN(loader)       seen= 16  q=00040400  XFORM=[0,^*~7,0,*~7,0,~6,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7] 1024ms (s=7)  ATLAS=[0,*~7,0,^*~7,0,^*~7,0,^*~7,0,^~6,0,^*~7,0,*~7,0,*~7] 2048ms (s=7)
+  142:OBJECT(loader)     seen=  5  q=ef223aef  XFORM=[^*~7,0,^~6,0,^~6,0,^*~7,0,^~6,0,^~6,0,^*~7,0,^~6,0] 1024ms (s=3)  ATLAS=[0,^*~7,0,^*~7,0,~2,0,0,0,0,0,0,0,^*~7,0,^*~7] 2048ms (s=4)
+  142:OBJECT(loader)     seen=  5  q=ef2232ef  XFORM=[^*~7,0,^~6,0,^~6,0,^*~7,0,^~6,0,^~4,0,^*~7,0,^~6,0] 1024ms (s=3)  ATLAS=[0,^*~7,0,^*~7,0,0,0,0,0,0,0,0,0,^*~7,0,^*~7] 2048ms (s=4)
+Top toSvg Hotspots:
+  27:LI(poster)            count=394 (19.6/s)
+  28:LI(poster)            count=246 (12.2/s)
+  29:LI(poster)            count=245 (12.2/s)
+  32:H2(poster)            count=244 (12.1/s)
+  30:LI(poster)            count=244 (12.1/s)
+  33:P(poster)             count=243 (12.1/s)
+  34:P(poster)             count=242 (12/s)
+  37:P(poster)             count=240 (11.9/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     0ms  firstPaint   paint=28/28
+  +     0ms  allPainted   paint=28 dirty=12 tot=28
+  +     0ms  audit        15/15 passed
+  + 10022ms  due          test_base status=complete jitter=+22.0ms
+  + 10052ms  spawnFlood   cells=12 chainDepth=4
+  + 15085ms  due          test_flood status=complete jitter=+33.0ms
+  + 15111ms  spawnLoaders count=24
+  + 15442ms  loadersDone  24/24 in 350.0ms
+  + 20123ms  due          test_loaders status=complete jitter=+11.0ms
+  + 20130ms  report       elapsed=20.13s
+
+--- Run #9: xml_slide.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":31,"atlasSet":31,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":1,"leakedDirty":0,"activeFuses":31,"simhashHits":299}
+Stages:
+  sync        calls= 724  hz= 36.1  avg=3.854ms  max=22.000ms  o16=1  tot=2790.0ms
+  rate        calls= 726  hz= 36.2  avg=1.945ms  max=6.000ms  o16=0  tot=1412.0ms
+  css         calls=34475  hz=1717.1  avg=0.027ms  max=1.000ms  o16=0  tot=936.0ms
+  atlas       calls= 727  hz= 36.2  avg=0.607ms  max=3.000ms  o16=0  tot=441.0ms
+  transforms  calls=1393  hz= 69.4  avg=2.546ms  max=16.000ms  o16=0  tot=3546.0ms
+  box         calls=55940  hz=2786.3  avg=0.003ms  max=3.000ms  o16=0  tot=154.0ms
+  render      calls=1393  hz= 69.4  avg=2.326ms  max=16.000ms  o16=0  tot=3240.0ms
+Atlas/GPU: {"tot":28,"key":56,"alloc":28,"paint":28,"dirty":1,"rev":0,"trim":32,"bleed":0,"lod":[32,0,0],"mips":{"+0.25":9,"+0.50":17,"+1.00":2,"+2.00":0},"shared":"0 pools / 0 saved","up":686,"decodes":5708,"decodeMaxMs":236,"svgDispatches":5716,"simhashHits":299,"svgHz":284.7,"decodeAvgMs":33.36,"upHz":34.2,"gpuUploads":"box=1393 rgb=0 uv=1393","lastFloats":{"box":512,"rgb":0,"uv":96},"firstMs":2,"allMs":2}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.92,"qAvg":1,"qMin":0.933,"clk":{"gate":733,"pp":451,"sub":0,"fuse":68,"qMin":0.933,"qSum":732.933,"qN":733},"bloom":{"none":5400,"green":2,"red":24175,"brown":2}}
+Perf/Kinematics: {"avgAreaPx":27401,"areaThroughputPxSec":171193226,"reposHz":34,"under16Pct":99.9}
+Taxonomy/CC: {"canon":3293,"mature":27987,"cyclic":28905,"cadence":26605,"box90":0,"pureScroll":6,"pools":102,"poolHits":14891}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  189:SPAN(loader)       seen= 16  q=00002221  XFORM=[^*~7,0,^~4,0,^~4,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=5)  ATLAS=[^~4,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  191:OBJECT(loader)     seen=  8  q=00032210  XFORM=[^*~7,0,^*~7,0,^~6,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[^*~7,0,~2,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  191:OBJECT(loader)     seen= 16  q=00032230  XFORM=[^*~7,0,^*~7,0,^~4,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=6)  ATLAS=[^*~7,0,0,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  189:SPAN(loader)       seen=160  q=00000000  XFORM=[^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0] 1024ms (s=8)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=8)
+  191:OBJECT(loader)     seen=  8  q=00032220  XFORM=[^*~7,0,^~6,0,^~4,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=5)  ATLAS=[^*~7,0,0,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  191:OBJECT(loader)     seen=  8  q=00032220  XFORM=[^*~7,0,^~4,0,^~4,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=5)  ATLAS=[^*~7,0,0,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  156:MP(self)           seen= 20  q=222befff  XFORM=[^*~7,0,^*~7,0,^*~7,0,^~6,0,^*~7,0,^~6,0,^~6,0,^~4,0] 1024ms (s=4)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,0,^*~7,0,~2,0,0,0,0,0,0] 2048ms (s=4)
+  189:SPAN(loader)       seen= 16  q=00002220  XFORM=[^~6,0,^~4,0,^~4,0,^~6,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 1024ms (s=4)  ATLAS=[~2,0,0,0,0,0,0,0,^*~7,0,^*~7,0,^*~7,0,^*~7,0] 2048ms (s=4)
+  189:SPAN(loader)       seen= 16  q=00001000  XFORM=[^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0] 1024ms (s=8)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^~6,0,^*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=7)
+  189:SPAN(loader)       seen= 16  q=00001000  XFORM=[^*~7,0,^*~7,0,^*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0] 1024ms (s=8)  ATLAS=[^*~7,0,^*~7,0,^*~7,0,^~4,0,^*~7,0,*~7,0,*~7,0,*~7,0] 2048ms (s=7)
+Top toSvg Hotspots:
+  7:H3(poster)             count=410 (20.4/s)
+  18:H2(poster)            count=406 (20.2/s)
+  9:LI(poster)             count=405 (20.2/s)
+  11:LI(poster)            count=405 (20.2/s)
+  13:LI(poster)            count=404 (20.1/s)
+  15:LI(poster)            count=404 (20.1/s)
+  19:P(poster)             count=403 (20.1/s)
+  20:P(poster)             count=403 (20.1/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=28/28
+  +     2ms  allPainted   paint=28 dirty=11 tot=28
+  +     2ms  audit        15/15 passed
+  + 10007ms  due          test_base status=complete jitter=+7.0ms
+  + 10025ms  spawnFlood   cells=12 chainDepth=4
+  + 15037ms  due          test_flood status=complete jitter=+12.0ms
+  + 15061ms  spawnLoaders count=24
+  + 15394ms  loadersDone  24/24 in 352.0ms
+  + 20071ms  due          test_loaders status=complete jitter=+10.0ms
+  + 20077ms  report       elapsed=20.08s
+
+--- Run #10: xml_physic.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":27,"simhashHits":292}
+Stages:
+  sync        calls= 433  hz= 21.5  avg=12.568ms  max=99.000ms  o16=30  tot=5442.0ms
+  rate        calls= 433  hz= 21.5  avg=2.663ms  max=8.000ms  o16=0  tot=1153.0ms
+  css         calls=8777  hz=  436  avg=0.079ms  max=2.000ms  o16=0  tot=691.0ms
+  atlas       calls= 438  hz= 21.8  avg=0.073ms  max=3.000ms  o16=0  tot=32.0ms
+  transforms  calls= 513  hz= 25.5  avg=9.347ms  max=94.000ms  o16=11  tot=4795.0ms
+  box         calls=4417  hz=219.4  avg=0.011ms  max=5.000ms  o16=0  tot=48.0ms
+  render      calls= 514  hz= 25.5  avg=9.025ms  max=93.000ms  o16=11  tot=4639.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":97,"decodes":207,"decodeMaxMs":302,"svgDispatches":219,"simhashHits":292,"svgHz":10.9,"decodeAvgMs":51.02,"upHz":4.8,"gpuUploads":"box=505 rgb=2 uv=512","lastFloats":{"box":464,"rgb":147,"uv":87},"firstMs":174,"allMs":204}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.18,"qAvg":0.991,"qMin":0.168,"clk":{"gate":431,"pp":428,"sub":2,"fuse":57,"qMin":0.168,"qSum":428.915,"qN":433},"bloom":{"none":17061,"green":141,"red":1696,"brown":6}}
+Perf/Kinematics: {"avgAreaPx":38159,"areaThroughputPxSec":104662589,"reposHz":26.4,"under16Pct":93.1}
+Taxonomy/CC: {"canon":127,"mature":2493,"cyclic":3050,"cadence":3050,"box90":0,"pureScroll":4,"pools":62,"poolHits":2224}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  20:H2(loader)          seen=  2  q=ce20a38c  XFORM=[0,^*~7,0,^~6,^*~7,0,^~3,^~6,0,0,^~6,0,^~6,^*~7,0,^*~7] 2048ms (s=4)  ATLAS=-
+  20:H2(loader)          seen=  2  q=ce20a38c  XFORM=[0,^*~7,0,^~6,^*~7,0,^~3,^~6,0,0,^~4,0,^~6,^*~7,0,^*~7] 2048ms (s=4)  ATLAS=-
+  20:H2(loader)          seen=  3  q=ce20a38c  XFORM=[0,^*~7,0,^~6,^*~7,0,^~3,^~6,0,0,~2,0,^~6,^*~7,0,^*~7] 2048ms (s=4)  ATLAS=-
+  25:H2(loader)          seen=  1  q=cfccf33c  XFORM=[0,*~7,^*~7,0,^*~7,0,^*~7,^*~7,0,*~7,0,*~7,^*~7,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  25:H2(loader)          seen=  1  q=cfccf33c  XFORM=[0,*~7,^*~7,0,^*~7,0,^*~7,^*~7,0,*~7,0,*~7,^*~6,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  25:H2(loader)          seen=  3  q=cfccf33c  XFORM=[0,*~7,^*~7,0,^*~7,0,^*~7,^*~7,0,*~7,0,*~6,^*~6,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  25:H2(loader)          seen=  3  q=cfccf33c  XFORM=[0,*~7,^*~7,0,^*~7,0,^*~7,^*~7,0,*~6,0,*~6,^*~6,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  20:H2(loader)          seen=  8  q=ce00a38c  XFORM=[0,^*~7,0,^~6,^*~7,0,^~3,^~6,0,0,0,0,^~6,^*~7,0,^*~7] 2048ms (s=4)  ATLAS=-
+  25:H2(loader)          seen=  1  q=cfccf33c  XFORM=[0,*~7,^*~7,0,^*~7,0,^*~7,*~5,0,*~6,0,*~6,^*~6,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  20:H2(loader)          seen=  2  q=ce00a38c  XFORM=[0,^*~7,0,^~6,^*~7,0,^~3,~4,0,0,0,0,^~6,^*~7,0,^*~7] 2048ms (s=4)  ATLAS=-
+Top toSvg Hotspots:
+  63:DIV(poster)           count=29 (1.4/s)
+  57:DIV(poster)           count=20 (1/s)
+  59:DIV(poster)           count=20 (1/s)
+  75:DIV(poster)           count=19 (0.9/s)
+  79:DIV(poster)           count=16 (0.8/s)
+  61:DIV(poster)           count=12 (0.6/s)
+  65:DIV(poster)           count=12 (0.6/s)
+  73:DIV(poster)           count=11 (0.5/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   174ms  firstPaint   paint=1/18
+  +   175ms  audit        15/15 passed
+  +   204ms  allPainted   paint=15 dirty=5 tot=18
+  + 10011ms  due          test_base status=complete jitter=+11.0ms
+  + 10051ms  spawnFlood   cells=12 chainDepth=4
+  + 15071ms  due          test_flood status=complete jitter=+18.0ms
+  + 15104ms  spawnLoaders count=24
+  + 15396ms  loadersDone  24/24 in 314.0ms
+  + 20112ms  due          test_loaders status=complete jitter=+7.0ms
+  + 20131ms  report       elapsed=20.13s
+
+--- Run #11: xml_physic.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":27,"simhashHits":271}
+Stages:
+  sync        calls= 634  hz= 31.4  avg=9.049ms  max=44.000ms  o16=17  tot=5737.0ms
+  rate        calls= 635  hz= 31.5  avg=2.427ms  max=9.000ms  o16=0  tot=1541.0ms
+  css         calls=12695  hz=629.5  avg=0.071ms  max=4.000ms  o16=0  tot=906.0ms
+  atlas       calls= 637  hz= 31.6  avg=0.052ms  max=2.000ms  o16=0  tot=33.0ms
+  transforms  calls= 714  hz= 35.4  avg=6.303ms  max=36.000ms  o16=3  tot=4500.0ms
+  box         calls=4819  hz=  239  avg=0.007ms  max=1.000ms  o16=0  tot=34.0ms
+  render      calls= 714  hz= 35.4  avg=6.055ms  max=34.000ms  o16=3  tot=4323.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":97,"decodes":197,"decodeMaxMs":75,"svgDispatches":211,"simhashHits":271,"svgHz":10.5,"decodeAvgMs":35.49,"upHz":4.8,"gpuUploads":"box=498 rgb=0 uv=714","lastFloats":{"box":464,"rgb":0,"uv":87},"firstMs":2,"allMs":2}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.13,"qAvg":0.997,"qMin":0.469,"clk":{"gate":619,"pp":404,"sub":15,"fuse":67,"qMin":0.469,"qSum":631.8610000000001,"qN":634},"bloom":{"none":24880,"green":163,"red":1923,"brown":10}}
+Perf/Kinematics: {"avgAreaPx":39935,"areaThroughputPxSec":147682369,"reposHz":28.8,"under16Pct":97.3}
+Taxonomy/CC: {"canon":63,"mature":3743,"cyclic":4014,"cadence":4014,"box90":0,"pureScroll":1,"pools":82,"poolHits":6257}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  110:MP(self)           seen=  2  q=8c4e8e33  XFORM=[*~7,0,^*~7,0,^~3,*~7,0,^~7,^~5,^*~7,0,*~7,0,^*~7,0,^~4] 2048ms (s=6)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~6,0,0,0,0] 4096ms (s=0)
+  110:MP(self)           seen=  2  q=8c4e8e33  XFORM=[*~7,0,^*~7,0,^~3,*~7,0,^~5,^~5,^*~7,0,*~7,0,^*~7,0,^~4] 2048ms (s=6)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~4,0,0,0,0] 4096ms (s=0)
+  110:MP(self)           seen=  2  q=88ca8e23  XFORM=[^*~7,0,^~4,0,~1,^*~7,0,^~3,^~4,^~5,0,^*~7,0,^~6,0,~2] 2048ms (s=3)  ATLAS=-
+  110:MP(self)           seen=  2  q=88ca8e23  XFORM=[^*~7,0,^~4,0,~1,^*~7,0,^~3,^~3,^~5,0,^*~7,0,^~6,0,~2] 2048ms (s=3)  ATLAS=-
+  109:MP(poster)         seen=  1  q=884a3a22  XFORM=[^~7,0,^~3,0,~2,~3,*~7,0,^~4,^~7,0,^*~7,0,^~7,0,^~4] 2048ms (s=2)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~6,0,0,0,0] 4096ms (s=0)
+  109:MP(poster)         seen=  1  q=884a3a22  XFORM=[^~7,0,^~3,0,~2,~3,*~7,0,^~4,^~7,0,^*~7,0,^~7,0,^~4] 2048ms (s=2)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~4,0,0,0,0] 4096ms (s=0)
+  112:MP(self)           seen=  3  q=88ca8e23  XFORM=[^*~7,0,^~6,0,~1,^*~7,0,^~3,^~4,^~7,0,^*~7,0,^~6,0,~2] 2048ms (s=3)  ATLAS=-
+  112:MP(self)           seen=  3  q=88ca8e23  XFORM=[^*~7,0,^~6,0,~1,^*~7,0,^~3,^~3,^~7,0,^*~7,0,^~6,0,~2] 2048ms (s=3)  ATLAS=-
+  112:MP(self)           seen=  3  q=8c4e8e33  XFORM=[*~7,0,^*~7,0,^~3,*~7,0,^~7,^~5,*~7,0,*~7,0,*~7,0,^~4] 2048ms (s=6)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~6,0,0,0,0] 4096ms (s=0)
+  112:MP(self)           seen=  3  q=8c4e8e33  XFORM=[*~7,0,^*~7,0,^~3,*~7,0,^~5,^~5,*~7,0,*~7,0,*~7,0,^~4] 2048ms (s=6)  ATLAS=[0,0,0,0,0,0,0,0,0,0,0,^~4,0,0,0,0] 4096ms (s=0)
+Top toSvg Hotspots:
+  121:DIV(poster)          count=28 (1.4/s)
+  115:DIV(poster)          count=23 (1.1/s)
+  117:DIV(poster)          count=21 (1/s)
+  133:DIV(poster)          count=21 (1/s)
+  137:DIV(poster)          count=18 (0.9/s)
+  135:DIV(poster)          count=13 (0.6/s)
+  131:DIV(poster)          count=12 (0.6/s)
+  127:DIV(poster)          count=11 (0.5/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=18/18
+  +     2ms  allPainted   paint=18 dirty=1 tot=18
+  +     3ms  audit        15/15 passed
+  + 10025ms  due          test_base status=complete jitter=+25.0ms
+  + 10052ms  spawnFlood   cells=12 chainDepth=4
+  + 15083ms  due          test_flood status=complete jitter=+30.0ms
+  + 15125ms  spawnLoaders count=24
+  + 15434ms  loadersDone  24/24 in 335.0ms
+  + 20158ms  due          test_loaders status=complete jitter=+31.0ms
+  + 20166ms  report       elapsed=20.17s
+
+--- Run #12: xml_physic.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":32,"atlasSet":28,"otherSet":4,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":28,"simhashHits":298}
+Stages:
+  sync        calls= 633  hz= 31.4  avg=8.918ms  max=21.000ms  o16=17  tot=5645.0ms
+  rate        calls= 635  hz= 31.5  avg=2.416ms  max=8.000ms  o16=0  tot=1534.0ms
+  css         calls=12614  hz=626.2  avg=0.069ms  max=6.000ms  o16=0  tot=873.0ms
+  atlas       calls= 636  hz= 31.6  avg=0.042ms  max=2.000ms  o16=0  tot=27.0ms
+  transforms  calls= 719  hz= 35.7  avg=6.248ms  max=19.000ms  o16=3  tot=4492.0ms
+  box         calls=4823  hz=239.4  avg=0.007ms  max=1.000ms  o16=0  tot=34.0ms
+  render      calls= 719  hz= 35.7  avg=6.035ms  max=19.000ms  o16=3  tot=4339.0ms
+Atlas/GPU: {"tot":18,"key":57,"alloc":18,"paint":18,"dirty":0,"rev":0,"trim":25,"bleed":0,"lod":[29,0,0],"mips":{"+0.25":12,"+0.50":5,"+1.00":1,"+2.00":0},"shared":"3 pools / 5 saved","up":102,"decodes":212,"decodeMaxMs":93,"svgDispatches":224,"simhashHits":298,"svgHz":11.1,"decodeAvgMs":32.62,"upHz":5.1,"gpuUploads":"box=509 rgb=0 uv=719","lastFloats":{"box":464,"rgb":0,"uv":87},"firstMs":2,"allMs":2}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.14,"qAvg":0.999,"qMin":0.881,"clk":{"gate":643,"pp":425,"sub":15,"fuse":70,"qMin":0.45,"qSum":658.126,"qN":659},"bloom":{"none":24908,"green":147,"red":1915,"brown":14}}
+Perf/Kinematics: {"avgAreaPx":39985,"areaThroughputPxSec":147970826,"reposHz":27.6,"under16Pct":97.3}
+Taxonomy/CC: {"canon":64,"mature":3611,"cyclic":4162,"cadence":4162,"box90":0,"pureScroll":0,"pools":102,"poolHits":10388}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  167:MP(poster)         seen=  1  q=8ce888cc  XFORM=[0,^*~7,0,*~7,0,^~7,0,^~3,0,^~6,0,*~7,0,^*~7,0,^~4] 2048ms (s=4)  ATLAS=[0,0,0,0,0,0,0,0,0,0,^~6,0,0,0,0,0] 4096ms (s=0)
+  167:MP(poster)         seen=  1  q=8ce888cc  XFORM=[0,^*~7,0,*~7,0,^~5,0,^~3,0,^~6,0,*~7,0,^*~7,0,^~4] 2048ms (s=4)  ATLAS=[0,0,0,0,0,0,0,0,0,0,^~4,0,0,0,0,0] 4096ms (s=0)
+  25:H2(loader)          seen=  4  q=cfccf33c  XFORM=[0,^*~7,*~7,0,*~7,0,^*~7,*~7,0,*~7,0,^*~6,^*~7,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  25:H2(loader)          seen=  4  q=cfccf33c  XFORM=[0,^*~7,*~7,0,*~6,0,^*~7,*~7,0,*~7,0,^*~6,^*~7,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  25:H2(loader)          seen=  9  q=cfccf33c  XFORM=[0,^*~7,*~6,0,*~6,0,^*~7,*~7,0,*~7,0,^*~6,^*~7,*~7,0,*~7] 1024ms (s=10)  ATLAS=-
+  4:H2(loader)           seen=  5  q=ccccf33c  XFORM=[0,^*~7,*~7,0,^*~7,0,^*~7,^*~7,0,*~7,0,*~7,0,*~7,0,*~7] 1024ms (s=9)  ATLAS=-
+  30:H2(loader)          seen=  4  q=ccccf3cc  XFORM=[0,^*~7,0,*~7,*~7,0,^*~7,*~7,0,*~7,0,^*~7,0,^*~7,0,*~7] 1024ms (s=9)  ATLAS=-
+  166:MP(self)           seen= 31  q=8cc888cc  XFORM=[0,^*~7,0,*~7,0,^~5,0,^~3,0,^~6,0,*~7,0,^*~7,0,^~4] 2048ms (s=4)  ATLAS=-
+  30:H2(loader)          seen=  4  q=ccccf3cc  XFORM=[0,^*~7,0,*~7,*~7,0,^*~7,*~6,0,*~7,0,^*~7,0,^*~7,0,*~7] 1024ms (s=9)  ATLAS=-
+  4:H2(loader)           seen=  2  q=ccccf33c  XFORM=[0,^*~7,*~7,0,^*~7,0,^*~7,^*~7,0,*~6,0,*~7,0,*~7,0,*~7] 1024ms (s=9)  ATLAS=-
+Top toSvg Hotspots:
+  179:DIV(poster)          count=34 (1.7/s)
+  173:DIV(poster)          count=25 (1.2/s)
+  175:DIV(poster)          count=23 (1.1/s)
+  195:DIV(poster)          count=23 (1.1/s)
+  191:DIV(poster)          count=21 (1/s)
+  193:DIV(poster)          count=15 (0.7/s)
+  189:DIV(poster)          count=12 (0.6/s)
+  185:DIV(poster)          count=12 (0.6/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=18/18
+  +     2ms  allPainted   paint=18 dirty=1 tot=18
+  +     3ms  audit        15/15 passed
+  + 10009ms  due          test_base status=complete jitter=+9.0ms
+  + 10043ms  spawnFlood   cells=12 chainDepth=4
+  + 15079ms  due          test_flood status=complete jitter=+34.0ms
+  + 15113ms  spawnLoaders count=24
+  + 15373ms  loadersDone  24/24 in 285.0ms
+  + 20129ms  due          test_loaders status=complete jitter=+16.0ms
+  + 20145ms  report       elapsed=20.14s
+
+--- Run #13: xml_emit.html | 30hz cold reload +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":629,"atlasSet":629,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":0,"leakedDirty":0,"activeFuses":182,"simhashHits":405255}
+Stages:
+  sync        calls= 369  hz= 18.2  avg=20.024ms  max=95.000ms  o16=145  tot=7389.0ms
+  rate        calls= 325  hz= 16.1  avg=13.000ms  max=69.000ms  o16=55  tot=4225.0ms
+  css         calls=103346  hz= 5107  avg=0.028ms  max=5.000ms  o16=0  tot=2929.0ms
+  atlas       calls= 422  hz= 20.9  avg=0.846ms  max=5.000ms  o16=0  tot=357.0ms
+  transforms  calls= 615  hz= 30.4  avg=3.898ms  max=24.000ms  o16=3  tot=2397.0ms
+  box         calls=133991  hz=6621.4  avg=0.002ms  max=6.000ms  o16=0  tot=281.0ms
+  render      calls= 623  hz= 30.8  avg=2.709ms  max=21.000ms  o16=2  tot=1688.0ms
+Atlas/GPU: {"tot":629,"key":654,"alloc":629,"paint":629,"dirty":0,"rev":0,"trim":139,"bleed":41,"lod":[625,5,0],"mips":{"+0.25":628,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"112 pools / 189 saved","up":327,"decodes":2081,"decodeMaxMs":499,"svgDispatches":2097,"simhashHits":405255,"svgHz":103.6,"decodeAvgMs":64.35,"upHz":16.2,"gpuUploads":"box=476 rgb=61 uv=615","lastFloats":{"box":10080,"rgb":1890,"uv":1890},"firstMs":466,"allMs":3984}
+Clock/BLOOM: {"delay":33.3333,"xformPerSync":1.67,"qAvg":0.85,"qMin":0.183,"clk":{"gate":323,"pp":275,"sub":38,"fuse":53,"qMin":0.183,"qSum":313.5069999999999,"qN":369},"bloom":{"none":174771,"green":5827,"red":27785,"brown":13}}
+Perf/Kinematics: {"avgAreaPx":11070,"areaThroughputPxSec":177139651,"reposHz":476,"under16Pct":60.7}
+Taxonomy/CC: {"canon":14533,"mature":26657,"cyclic":28159,"cadence":17101,"box90":0,"pureScroll":0,"pools":312,"poolHits":17796}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  844:P(self)            seen=  1  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,^~3,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~6,0,^*~7,0,^~5,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  844:P(self)            seen=  1  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,^~3,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~6,0,^*~7,0,^~4,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  832:P(self)            seen=  7  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,^~3,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~7,0,^*~7,0,^~5,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  832:P(self)            seen=  7  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,^~3,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~7,0,^*~7,0,^~4,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  833:DIV(self)          seen=  1  q=44a4b06f  XFORM=[^*~7,0,~2,^~7,0,^~7,0,^~5,0,^~4,^~3,^~4,1,^*~7,0,~2] 2048ms (s=2)  ATLAS=[0,^*~7,0,^*~7,0,^~4,^*~7,0,1,*~7,0,1,0,^~7,0,^*~7] 4096ms (s=5)
+  844:P(self)            seen=  1  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,~2,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~6,0,^*~7,0,^~4,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  832:P(self)            seen=  7  q=091bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,~2,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~7,0,^*~7,0,^~4,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  844:P(self)            seen=  1  q=011bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,1,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~6,0,^*~7,0,^~3,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  832:P(self)            seen=  7  q=011bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,1,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~7,0,^*~7,0,^~3,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+  844:P(self)            seen=  1  q=011bd000  XFORM=[^~6,0,^~7,0,^*~7,0,*~7,0,^*~7,0,^~7,0,^~4,1,^~7,0] 4096ms (s=3)  ATLAS=[^~5,0,^~6,0,^*~7,0,~2,^*~7,0,~4,*~7,0,*~7,0,^~6,0] 8192ms (s=4)
+Top toSvg Hotspots:
+  791:DIV(poster)          count=103 (5.1/s)
+  785:DIV(poster)          count=102 (5/s)
+  797:DIV(poster)          count=99 (4.9/s)
+  803:DIV(poster)          count=94 (4.6/s)
+  809:DIV(poster)          count=88 (4.3/s)
+  815:DIV(poster)          count=88 (4.3/s)
+  827:DIV(poster)          count=82 (4.1/s)
+  821:DIV(poster)          count=78 (3.9/s)
+Trace:
+  +     0ms  reset        reload=true
+  +   466ms  firstPaint   paint=1/1210
+  +   467ms  audit        15/15 passed
+  +  3985ms  allPainted   paint=625 dirty=12 tot=630
+  + 10048ms  due          test_base status=complete jitter=+48.0ms
+  + 10087ms  spawnFlood   cells=12 chainDepth=4
+  + 15096ms  due          test_flood status=complete jitter=+7.0ms
+  + 15150ms  spawnLoaders count=24
+  + 15604ms  loadersDone  24/24 in 492.0ms
+  + 20222ms  due          test_loaders status=expired jitter=+70.0ms
+  + 20236ms  report       elapsed=20.24s
+
+--- Run #14: xml_emit.html | 60hz baseline +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":630,"atlasSet":630,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":2,"inFlight":12,"leakedDirty":0,"activeFuses":154,"simhashHits":706518}
+Stages:
+  sync        calls= 711  hz= 35.2  avg=14.150ms  max=98.000ms  o16=135  tot=10061.0ms
+  rate        calls= 701  hz= 34.7  avg=8.190ms  max=73.000ms  o16=56  tot=5741.0ms
+  css         calls=79122  hz=3912.7  avg=0.039ms  max=6.000ms  o16=0  tot=3071.0ms
+  atlas       calls= 694  hz= 34.3  avg=0.277ms  max=5.000ms  o16=0  tot=192.0ms
+  transforms  calls= 922  hz= 45.6  avg=2.552ms  max=22.000ms  o16=2  tot=2353.0ms
+  box         calls=87951  hz=4349.3  avg=0.002ms  max=11.000ms  o16=0  tot=142.0ms
+  render      calls= 923  hz= 45.6  avg=1.876ms  max=20.000ms  o16=1  tot=1732.0ms
+Atlas/GPU: {"tot":630,"key":655,"alloc":629,"paint":629,"dirty":12,"rev":0,"trim":139,"bleed":41,"lod":[627,4,0],"mips":{"+0.25":629,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"112 pools / 189 saved","up":284,"decodes":1239,"decodeMaxMs":332,"svgDispatches":1262,"simhashHits":706518,"svgHz":62.4,"decodeAvgMs":58.94,"upHz":14,"gpuUploads":"box=516 rgb=55 uv=922","lastFloats":{"box":10096,"rgb":1893,"uv":1893},"firstMs":0,"allMs":0}
+Clock/BLOOM: {"delay":16.6667,"xformPerSync":1.3,"qAvg":0.928,"qMin":0.224,"clk":{"gate":564,"pp":337,"sub":141,"fuse":56,"qMin":0.224,"qSum":660.002,"qN":711},"bloom":{"none":414511,"green":5932,"red":28405,"brown":26}}
+Perf/Kinematics: {"avgAreaPx":11309,"areaThroughputPxSec":308359608,"reposHz":503.3,"under16Pct":81}
+Taxonomy/CC: {"canon":44168,"mature":62007,"cyclic":62482,"cadence":24212,"box90":0,"pureScroll":1,"pools":332,"poolHits":22038}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  833:DIV(self)          seen=  6  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~6,0,*~7,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  4  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~6,0,*~6,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~7,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen=  4  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~6,*~6,0,*~6,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~6,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen=  5  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~5,*~6,*~6,0,*~6,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~6,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen=  3  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~6,0,*~5,*~6,*~6,0,*~6,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~6,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen= 13  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,^*~7,*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~7,0,*~7,*~7,0,*~7,*~7,0,*~7,0,^*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen= 15  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~7,*~7,^*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,*~7,0,*~7,*~7,0,*~7,0,*~6,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  6  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,^*~7,*~6,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~7,0,*~7,*~7,0,*~7,*~7,0,*~7,0,^*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  6  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~7,*~7,*~7,0,*~7,0,^*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,*~7,0,*~7,*~7,0,*~7,0,*~6,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  8  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~7,*~7,^*~7,0,*~6,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,*~7,0,*~7,*~7,0,*~7,0,*~6,0,*~7] 4096ms (s=9)
+Top toSvg Hotspots:
+  785:DIV(poster)          count=81 (4/s)
+  791:DIV(poster)          count=75 (3.7/s)
+  797:DIV(poster)          count=72 (3.6/s)
+  803:DIV(poster)          count=70 (3.5/s)
+  809:DIV(poster)          count=68 (3.4/s)
+  821:DIV(poster)          count=65 (3.2/s)
+  815:DIV(poster)          count=64 (3.2/s)
+  827:DIV(poster)          count=60 (3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     1ms  firstPaint   paint=629/629
+  +     1ms  allPainted   paint=629 dirty=1 tot=629
+  +     2ms  audit        15/15 passed
+  + 10047ms  due          test_base status=complete jitter=+46.0ms
+  + 10096ms  spawnFlood   cells=12 chainDepth=4
+  + 15129ms  due          test_flood status=complete jitter=+33.0ms
+  + 15202ms  spawnLoaders count=24
+  + 15700ms  loadersDone  24/24 in 544.0ms
+  + 20204ms  due          test_loaders status=complete jitter=+2.0ms
+  + 20222ms  report       elapsed=20.22s
+
+--- Run #15: xml_emit.html | 240hz stress +flood +loaders | 20000ms (seed=100) [OK] ---
+Invariants:
+  [PASS] Bloom.gate skips CSS & Xform on shallow GREEN wave
+  [PASS] Bloom.gate forces Xform when F_XFORM / RED is set
+  [PASS] Mod.set.css sets Rect.CSS_ANIM on running animation
+  [PASS] ST_DIRTY rect transitions to ST_REQUEUE
+  [PASS] ST_REQUEUE does not pollute major.queue (avoids mmFull)
+  [PASS] grade.capture tracks multi-ancestor Set for :hover phase
+  [PASS] Rect.css.diff byte lanes (RASTER | XFORM | TAX) are cleanly partitioned
+  [PASS] Taxonomy.is('scroll', { pure: true }) isolates pure scroll from raster diffs
+  [PASS] Taxonomy.is('box90') distinguishes orthogonal 90-deg rotations
+  [PASS] Taxonomy.role('phase') transitions cleanly across enter (1) and exit (3/4)
+  [PASS] Taxonomy.role('css') classifies resting painted rect as DF_CANONICAL_MIX
+  [PASS] Taxonomy.PURE enforces exact sub-pixel sensitivity over SUB_UNIT
+  [PASS] Taxonomy.role('xform') synthesizes DF_PURE_SCROLL and DF_BOX90
+  [PASS] 4-layer packed ring promotes Best Candidate (0x80) into Sentinel Guard (0x40)
+  [PASS] TTime.due schedules and cleans up non-rect fuses
+Diag/L2: {"verdict":"OK","rects":631,"atlasSet":631,"otherSet":0,"orphanDom":0,"staleRects":0,"badSharedRefs":0,"drainSize":0,"inFlight":9,"leakedDirty":0,"activeFuses":188,"simhashHits":672955}
+Stages:
+  sync        calls= 668  hz= 33.1  avg=14.904ms  max=69.000ms  o16=148  tot=9956.0ms
+  rate        calls= 670  hz= 33.2  avg=8.427ms  max=61.000ms  o16=57  tot=5646.0ms
+  css         calls=82817  hz=4105.9  avg=0.036ms  max=4.000ms  o16=0  tot=3016.0ms
+  atlas       calls= 651  hz= 32.3  avg=0.309ms  max=4.000ms  o16=0  tot=201.0ms
+  transforms  calls= 886  hz= 43.9  avg=2.580ms  max=11.000ms  o16=0  tot=2286.0ms
+  box         calls=91420  hz=4532.5  avg=0.001ms  max=6.000ms  o16=0  tot=126.0ms
+  render      calls= 886  hz= 43.9  avg=1.922ms  max=10.000ms  o16=0  tot=1703.0ms
+Atlas/GPU: {"tot":631,"key":656,"alloc":631,"paint":630,"dirty":9,"rev":0,"trim":139,"bleed":41,"lod":[620,12,0],"mips":{"+0.25":630,"+0.50":1,"+1.00":0,"+2.00":0},"shared":"113 pools / 190 saved","up":291,"decodes":1290,"decodeMaxMs":356,"svgDispatches":1298,"simhashHits":672955,"svgHz":64.4,"decodeAvgMs":55.8,"upHz":14.4,"gpuUploads":"box=546 rgb=59 uv=886","lastFloats":{"box":10112,"rgb":1896,"uv":1896},"firstMs":1,"allMs":1}
+Clock/BLOOM: {"delay":4.1667,"xformPerSync":1.33,"qAvg":0.926,"qMin":0.302,"clk":{"gate":1046,"pp":511,"sub":0,"fuse":85,"qMin":0.299,"qSum":973.2109999999999,"qN":1046},"bloom":{"none":393778,"green":6089,"red":29289,"brown":26}}
+Perf/Kinematics: {"avgAreaPx":11312,"areaThroughputPxSec":293614122,"reposHz":534.2,"under16Pct":77.8}
+Taxonomy/CC: {"canon":41093,"mature":59070,"cyclic":59674,"cadence":13976,"box90":0,"pureScroll":2,"pools":352,"poolHits":26246}
+Top Ring Signatures (Geometry RED | Material GREEN):
+  868:P(self)            seen= 17  q=0c0fc000  XFORM=[*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~7,0] 4096ms (s=9)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,^*~7,0] 8192ms (s=9)
+  868:P(self)            seen= 11  q=0c0fc000  XFORM=[*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~6,0] 4096ms (s=9)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,^*~7,0] 8192ms (s=9)
+  868:P(self)            seen=  5  q=0c0fc000  XFORM=[*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,*~7,0,^*~7,*~6,*~6,0] 4096ms (s=9)  ATLAS=[^*~7,0,*~7,0,*~7,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,^*~6,0] 8192ms (s=9)
+  833:DIV(self)          seen=  5  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~7,*~7,*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,^*~7,0,^*~7,*~7,0,^*~7,*~7,0,*~7,0,*~6,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen= 11  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~6,*~7,*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  6  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,*~6,^*~7,0,^*~7,0,*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  3  q=0033f03f  XFORM=[*~6,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~7,0,*~7,0,*~7] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,*~6,^*~7,0,^*~7,0,*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen=  6  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~6,*~7,*~7,0,*~7,0,*~6] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~7,0,*~6] 4096ms (s=9)
+  833:DIV(self)          seen=  1  q=0033f03f  XFORM=[*~6,0,^*~7,*~7,0,*~7,0,*~7,0,^*~7,*~7,*~7,0,*~7,0,*~6] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,*~6,^*~7,0,^*~7,0,*~7,0,*~7] 4096ms (s=9)
+  833:DIV(self)          seen= 10  q=0033f03f  XFORM=[*~7,0,^*~7,*~7,0,*~7,0,*~7,0,*~6,*~7,*~7,0,*~6,0,*~6] 2048ms (s=10)  ATLAS=[0,^*~7,0,*~6,0,*~6,*~7,0,^*~7,^*~7,0,^*~7,0,*~7,0,*~6] 4096ms (s=9)
+Top toSvg Hotspots:
+  797:DIV(poster)          count=71 (3.5/s)
+  785:DIV(poster)          count=70 (3.5/s)
+  791:DIV(poster)          count=70 (3.5/s)
+  803:DIV(poster)          count=69 (3.4/s)
+  848:DIV(poster)          count=68 (3.4/s)
+  836:DIV(poster)          count=67 (3.3/s)
+  809:DIV(poster)          count=67 (3.3/s)
+  815:DIV(poster)          count=66 (3.3/s)
+Trace:
+  +     0ms  reset        reload=false
+  +     2ms  firstPaint   paint=629/630
+  +     2ms  allPainted   paint=629 dirty=13 tot=630
+  +     2ms  audit        15/15 passed
+  + 10032ms  due          test_base status=complete jitter=+31.0ms
+  + 10087ms  spawnFlood   cells=12 chainDepth=4
+  + 15090ms  due          test_flood status=complete jitter=+3.0ms
+  + 15132ms  spawnLoaders count=24
+  + 15620ms  loadersDone  24/24 in 522.0ms
+  + 20147ms  due          test_loaders status=complete jitter=+15.0ms
+  + 20170ms  report       elapsed=20.17s

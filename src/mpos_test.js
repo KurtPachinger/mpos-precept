@@ -319,7 +319,8 @@ function sample(elap, k) {
           const prev = st.tax.rings.get(sigKey);
           const energy = (gx?.energy || 0) + (ga?.energy || 0);
           if (!prev) {
-            st.tax.rings.set(sigKey, { target, sigKey, gx: gx?.text || "-", ga: ga?.text || "-", energy, seen: 1, peers: 1 });
+            const qHex = ((Taxonomy.quantize(h.xform) ^ Taxonomy.quantize(h.atlas)) >>> 0).toString(16).padStart(8, "0");
+            st.tax.rings.set(sigKey, { target, sigKey, gx: gx?.text || "-", ga: ga?.text || "-", qHex, energy, seen: 1, peers: 1 });
           } else {
             prev.seen++;
             if (energy > prev.energy) {
@@ -967,7 +968,7 @@ const doTest = {
     ["css", "box"].forEach((k) => wrap(Mod.set, k));
     wrap(UX, "render");
     hookToSvg();
-    this.setBlurProof(true);
+
     this.active = true;
     this.reset(false);
     this.attachGui();
@@ -1038,6 +1039,7 @@ const doTest = {
     this.clearTestFuses();
     this.reports.length = 0;
 
+    this.setBlurProof(true);
     const userOverrides = {};
     for (const k of ["inPolar", "arc", "depth", "bloom"]) {
       if (Props.optDefaults && Props.opt[k] !== Props.optDefaults[k]) {
@@ -1079,6 +1081,7 @@ const doTest = {
       }
     }
     this.setShield("");
+    this.setBlurProof(false);
     console.log(`[doTest] Finished ${this.reports.length} run(s).`);
   },
   async battery(opts = {}) {
@@ -1087,6 +1090,7 @@ const doTest = {
     const totalMs = baseMs + extMs;
     const tplName = opts.template || Props.opt.request;
 
+    const ownedBlur = !origFocus;
     this.setBlurProof(true);
     this.cleanupOverlays();
     this.setShield(`[doTest] ${tplName} | ${opts.presetLabel} | reloading=${Boolean(opts.reload)}`);
@@ -1135,6 +1139,7 @@ const doTest = {
     this.stopChaos();
     this.cleanupOverlays();
     this.report(totalMs, { ...opts, presetLabel: runLabel, invariants });
+    if (ownedBlur) this.setBlurProof(false);
     return st;
   },
   report(durationMs = this.ui.durationMs, opts = {}) {
@@ -1199,6 +1204,7 @@ const doTest = {
         seen: entry.seen,
         geomXform: entry.gx,
         matAtlas: entry.ga,
+        qHex: entry.qHex,
       }));
     if (topRings.length) console.table(topRings);
 
@@ -1209,6 +1215,8 @@ const doTest = {
       cadence: st.tax.cadence,
       box90: st.tax.box90,
       pureScroll: st.tax.pureScroll,
+      pools: Props.grade?.pool?.size || 0,
+      poolHits: Props.grade?.poolHits || 0,
       topRings,
     };
     console.log("Taxonomy/CC:", tax);
@@ -1249,9 +1257,9 @@ const doTest = {
         `Atlas/GPU: ${JSON.stringify(rep.atlas)}`,
         `Clock/BLOOM: ${JSON.stringify(rep.clock)}`,
         `Perf/Kinematics: ${JSON.stringify(rep.perf || {})}`,
-        `Taxonomy/CC: ${JSON.stringify({ canon: rep.tax?.canon || 0, mature: rep.tax?.mature || 0, cyclic: rep.tax?.cyclic || 0, cadence: rep.tax?.cadence || 0, box90: rep.tax?.box90 || 0, pureScroll: rep.tax?.pureScroll || 0 })}`,
+        `Taxonomy/CC: ${JSON.stringify({ canon: rep.tax?.canon || 0, mature: rep.tax?.mature || 0, cyclic: rep.tax?.cyclic || 0, cadence: rep.tax?.cadence || 0, box90: rep.tax?.box90 || 0, pureScroll: rep.tax?.pureScroll || 0, pools: rep.tax?.pools || 0, poolHits: rep.tax?.poolHits || 0 })}`,
         "Top Ring Signatures (Geometry RED | Material GREEN):",
-        ...(rep.tax?.topRings?.length ? rep.tax.topRings.map((r) => `  ${r.target.padEnd(22)} seen=${String(r.seen).padStart(3)}  XFORM=${r.geomXform.padEnd(56)}  ATLAS=${r.matAtlas}`) : ["  (none)"]),
+        ...(rep.tax?.topRings?.length ? rep.tax.topRings.map((r) => `  ${r.target.padEnd(22)} seen=${String(r.seen).padStart(3)}  q=${r.qHex || "00000000"}  XFORM=${r.geomXform.padEnd(56)}  ATLAS=${r.matAtlas}`) : ["  (none)"]),
         "Top toSvg Hotspots:",
         hotLines,
         "Trace:",

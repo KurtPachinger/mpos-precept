@@ -512,13 +512,19 @@ const UX = Object.seal({
       if (typeof gate === "boolean") {
         const step = (TTime.slow || 0) + 1;
         TTime.slow = Math.min(step, 8);
-        if (!Props.proxy && step === 1) renderer.setPixelRatio(0.5);
+        if (!Props.proxy && step === 1) {
+          renderer.setPixelRatio(0.5);
+          renderer.setSize(Props.fov.width, Props.fov.height);
+        }
         const rampMs = Math.min(Math.max(opt.delay || 250, 250) * TTime.slow, 2000);
         if (opt.delay) UX.reflow({ type: "delay", value: rampMs });
       }
     } else if (TTime.slow) {
       TTime.slow = false;
-      if (!Props.proxy) renderer.setPixelRatio(1);
+      if (!Props.proxy) {
+        renderer.setPixelRatio(1);
+        renderer.setSize(Props.fov.width, Props.fov.height);
+      }
       if (opt.delay) UX.reflow({ type: "delay", value: opt.delay });
     }
 
@@ -1555,19 +1561,26 @@ const Mod = {
           let diff = rCss.diff;
           if (rDiffs.simhash) diff |= Rect.DF_HTML;
 
-          const skipTweenScan = Taxonomy.is(rect, "canonical");
+          const rBandCss = Taxonomy.band(rect, "raster");
+          const isAtlasRect = rect.major === "atlas";
+          const skipTweenScan = !isAtlasRect || Taxonomy.is(rect, "canonical");
           if (!skipTweenScan && style && !style.none) {
+            // Interlace 22-property sweep by band confidence & quality (stride 1..4 -> 15–60Hz effective floor)
+            const conf = !TTime.st.fuse.flush || rDiffs.simhash || rBandCss.trend === 1 || rBandCss.sentinels < 2 ? 0 : (rBandCss.sentinels >= 6 ? 2 : 1) + (TTime.quality < 0.6 ? 1 : 0) + (!TTime.st.gate ? 1 : 0);
+            const stride = Math.min(4, 1 + conf);
+            const phaseSlot = frame % stride;
             const prevVals = entry.tweenVals;
             for (let i = 0; i < tweenProps.length; i++) {
-              const val = style[tweenProps[i]];
-              if (prevVals[i] !== val) {
-                prevVals[i] = val;
-                diff |= Rect.DF_TWEEN;
+              if (stride === 1 || i % stride === phaseSlot) {
+                const val = style[tweenProps[i]];
+                if (prevVals[i] !== val) {
+                  prevVals[i] = val;
+                  diff |= Rect.DF_TWEEN;
+                }
               }
             }
           }
 
-          // Stage 5 — compare box size & center via Taxonomy.is("moved")
           const prevB = rDiffs.bound;
           const curB = rect.bound;
           if (Taxonomy.is(rect, "moved", { cur: curB, prev: prevB })) {
@@ -1595,6 +1608,11 @@ const Mod = {
           Taxonomy.role(rect, "css");
           if (rect.css.diff && ux.i && !ux.o) ux.o = ux.i + 1;
           entry.hasTween = Boolean(isAnim || rect.css.diff & Rect.DF_TWEEN);
+
+          // Subdivide fastest active horizon into [0.33, 0.66] fuse slots when outside fovea
+          if (!(rect.state & Rect.ST_FOVEA) && (entry.hasTween || (diff & (Rect.DF_SIZE | Rect.DF_TWEEN)) !== 0)) {
+            TTime.due(rect.idx, 0, { flush: true, steps: [0.33, 0.66] });
+          }
 
           if (rect.frame < 0 || diff & Rect.DF_XFORM) {
             rDiffs.bound = {
@@ -1737,10 +1755,11 @@ const Mod = {
           // scale
           const w = bound.box.width;
           const h = bound.box.height;
+          const scale = css.diff & Rect.DF_PURE_SCROLL ? 1 : css.scale;
           const d = fov.z;
-          // position
-          let x = bound.width / 2;
-          let y = -bound.height / 2;
+          // position: derive center from scaled box dimensions so left/top edge stays locked to bound.left/top
+          let x = (w * scale) / 2;
+          let y = -(h * scale) / 2;
           // scroll{0,0} is viewport, not document
           const scroll = opts.scroll || box.scratch.scroll;
           if (!scroll.fix) {
@@ -1778,7 +1797,7 @@ const Mod = {
             const dummy = obj.isGroup ? dummyGroup : obj;
             dummy.position.set(x, y, z);
 
-            if (css.diff & Rect.DF_PURE_SCROLL) {
+            if (Taxonomy.is(rect, "scroll", Taxonomy.PURE) && !(css.flags & (Rect.CSS_ROTATE | Rect.CSS_SCALE))) {
               dummy.rotation.set(0, 0, 0);
               dummy.scale.set(w, h, d);
             } else {
@@ -1981,7 +2000,7 @@ const Mod = {
               Mod.set.key(grade, rect);
               observed = true;
             }
-          } else if (["delay", "scroll", "resize"].includes(idx)) {
+          } else if (["delay", "scroll", "resize", "fuse"].includes(idx)) {
             step.reflow = true;
           }
         }
@@ -1993,7 +2012,7 @@ const Mod = {
       }
 
       const drain = (grade.atlas.drain ||= { queue: new Set() });
-      if (step.sync === 0 || step.basePaint || (drain.queue.size && (TTime.st.gate || TTime.st.pingpong)) || step.reflow || TTime.st.gate) {
+      if (step.sync === 0 || step.basePaint || drain.queue.size || step.reflow || TTime.st.pingpong) {
         this.atlas(grade, step);
       }
 
@@ -2028,7 +2047,8 @@ const Mod = {
 
         const fuseOpen = !TTime.st.fuse.flush;
         let keyed = false;
-        const isLayoutShift = step.sync === 0 || step.queue.has("scroll") || step.queue.has("resize");
+        const isScroll = step.queue.has("scroll") || step.queue.has("intersect");
+        const isLayoutShift = step.sync === 0 || isScroll || step.queue.has("resize");
 
         for (const [idx, rect] of grade.rects) {
           if (!rect || !rect.el || !rect.el.isConnected) {
@@ -2044,6 +2064,7 @@ const Mod = {
           if (fuseDue) {
             rect.state |= Rect.ST_REQUEUE;
             Bloom.decay(rect, true);
+            rect.frame = -1;
             ux.o++;
           }
 
@@ -2065,14 +2086,20 @@ const Mod = {
             keyed = true;
           }
 
-          if (!inFovea && !wasFovea && !fuseOpen && rect.frame >= 0) {
+          if (!inFovea && !wasFovea && !fuseOpen && !fuseDue && rect.frame >= 0) {
             rect.frame = step.frame;
             continue;
           }
 
           const entry = Mod.set.css.scratch?.cache.get(rect);
           const boundaryCrossed = wasFovea !== inFovea;
-          if (!Bloom.shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry })) {
+
+          if (!Bloom.shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry, isScroll })) {
+            if (inFovea && Taxonomy.is(rect, "moved", { cur: rect.bound, prev: rect.prevBound })) {
+              rect.css.diff = (rect.css.diff & ~Rect.DF_RASTER) | Rect.DF_TRANSLATE | Rect.DF_SCROLL;
+              Taxonomy.role(rect, "xform");
+              step.queue.add(idx);
+            }
             rect.frame = step.frame;
             continue;
           }
@@ -2223,16 +2250,30 @@ const Mod = {
 
         const uv = rect.uv;
         const sKey = Precept.simhash.key(rect, uv.mip);
+        if (sKey && (rect.state & Rect.ST_PAINTED) !== 0 && uv.lastHash === sKey && !(rect.css.diff & Rect.DF_RASTER)) {
+          rect.state &= ~Rect.ST_REQUEUE;
+          continue;
+        }
+
         if (uv.sharedKey && uv.sharedKey !== sKey) {
+          let canReuseSlot = false;
           const prev = atlas.shared.get(uv.sharedKey);
           if (prev) {
             const idxInPrev = prev.rects.indexOf(rect);
             if (idxInPrev !== -1) prev.rects.splice(idxInPrev, 1);
-            if (--prev.refs <= 0) atlas.shared.delete(uv.sharedKey);
+            if (--prev.refs <= 0) {
+              atlas.shared.delete(uv.sharedKey);
+              canReuseSlot = true;
+            }
+          } else {
+            canReuseSlot = true;
           }
-          uv.mip = uv.baseMip || uv.mip;
-          uv.w = 0;
+
           uv.sharedKey = "";
+          if (!canReuseSlot) {
+            uv.mip = uv.baseMip || uv.mip;
+            uv.w = 0;
+          }
         }
         if (sKey && uv.w === 0) {
           const hit = atlas.shared.get(sKey);
@@ -2931,7 +2972,7 @@ class Rect {
     const st = this.state;
     const isRequeue = (st & Rect.ST_REQUEUE) !== 0;
     const isPhase = this.phase === 1 || this.phase >= 3 || (this.css.diff & Rect.DF_PHASE) !== 0;
-    const hasAnimTick = (st & Rect.ST_FOVEA) !== 0 && ((this.css.flags & Rect.CSS_ANIM) !== 0 || this.ux.o > 0) && TTime.st.pingpong;
+    const hasAnimTick = (st & Rect.ST_FOVEA) !== 0 && (this.css.flags & Rect.CSS_ANIM) !== 0 && TTime.st.pingpong;
     const hasRaster = (this.css.diff & Rect.DF_RASTER) !== 0 || hasAnimTick;
     const hasDelta = isRequeue || hasRaster || isPhase;
 
@@ -3100,9 +3141,12 @@ class Clone {
     const mip = Number(rect.uv?.mip) || 0.5;
     const prevLod = rect.lod ?? -1;
 
+    const rBand = Taxonomy.band(rect, "raster");
+    const thrash = rBand.e >= 6 && rBand.trend >= 0 ? 0.35 : rBand.trend === -1 ? -0.2 : 0;
     const resistance = mip >= 0.5 ? 0.65 + (mip - 0.5) * 0.75 : 0.45 + mip * 1.2;
     const peripheral = rect.inPolar < 4 ? (4 - rect.inPolar) * 0.45 : 0;
-    const pressure = Math.max(0, 1 - fov.dpr) * 0.55 + (1 - TTime.quality) * 0.55 + batchLoad * 0.35 + peripheral;
+    //const pressure = Math.max(0, 1 - fov.dpr) * 0.55 + (1 - TTime.quality) * 0.55 + batchLoad * 0.35 + peripheral;
+    const pressure = Math.max(0, 1 - fov.dpr) * 0.55 + (1 - TTime.quality) * 0.55 + batchLoad * 0.35 + peripheral + thrash;
 
     let stage = 0;
     //if (TTime.quality <= 0.25 || fov.dpr <= 0.25) {
@@ -3239,8 +3283,7 @@ class TTime {
 
     if (advance && gate) {
       TTime.#lastGateMs = now;
-      const flushSpanMs = Math.max(1000, TTime.delay * 4);
-      TTime.due("flush", flushSpanMs, { now });
+      TTime.due("flush", 250 / TTime.quality, { now });
       if (pingpong) TTime.#lastTexMs = now;
 
       const rects = Props.grade?.rects;
@@ -3269,6 +3312,29 @@ class TTime {
 
   static due(key = "flush", spanMs = 1000, opts = {}) {
     const now = opts.now ?? performance.now();
+
+    if (Array.isArray(spanMs)) {
+      for (let i = 0; i < spanMs.length; i++) TTime.due(key, spanMs[i], opts);
+      return false;
+    }
+
+    if (opts.steps?.length) {
+      if (spanMs <= 0) {
+        const rect = opts.rect || Props.grade?.rects.get(key);
+        const tweenMs = rect ? Utils.diffs("tween", { rect, ms: true }) : 0;
+        const xBand = rect && (!opts.band || opts.band === "xform") ? Taxonomy.band(rect, "xform", { oob: true }) : null;
+        const rBand = rect && (!opts.band || opts.band === "raster") ? Taxonomy.band(rect, "raster", { oob: true }) : null;
+        const xMs = xBand ? xBand.nextMs || xBand.spanMs : 0;
+        const rMs = rBand ? rBand.nextMs || rBand.spanMs : 0;
+        spanMs = tweenMs || (xMs && rMs ? Math.min(xMs, rMs) : xMs || rMs) || TTime.delay;
+      }
+      if (spanMs <= 0) return false;
+      const fuseRemain = TTime.st.fuse.flush > now ? TTime.st.fuse.flush - now : spanMs;
+      const cap = Math.min(spanMs, fuseRemain);
+      const stepOpts = { ...opts, steps: null, now };
+      for (let i = 0; i < opts.steps.length; i++) TTime.due(key, cap * opts.steps[i], stepOpts);
+      return false;
+    }
 
     if (key === "flush") {
       const deadline = TTime.st.fuse.flush;
@@ -3304,6 +3370,9 @@ class TTime {
           hits: 1,
         });
         if (list.length > 1) list.sort((a, b) => a.at - b.at);
+      }
+      if (opts.flush && spanMs < TTime.#delayMs && !UX.timers.reflow.length) {
+        UX.reflow({ type: "fuse" });
       }
       return false;
     }
@@ -3440,12 +3509,12 @@ const Taxonomy = Object.freeze({
    * Unpack 4-layer byte at current wall-clock slice (-1: out-of-viewport, 0..255 raw, sentinel/candidate flags)
    */
   band(rect, domain = "xform", opts = {}) {
-    if (!rect || !(rect.state & Rect.ST_FOVEA)) {
-      return { raw: -1, w: -1, e: 0, lr: 0, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: -1, nextMs: 0 };
+    if (!rect || (!(rect.state & Rect.ST_FOVEA) && !opts.oob)) {
+      return { raw: -1, w: -1, e: 0, lr: 0, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: -1, nextMs: 0, spanMs: 0, trend: 0, mask: 0 };
     }
     const h = Taxonomy.history.get(rect);
     if (!h) {
-      return { raw: 0, w: 64, e: 4, lr: 3, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: 0.5, nextMs: 0 };
+      return { raw: 0, w: 64, e: 4, lr: 3, dense: false, sentinel: false, candidate: false, sentinels: 0, grad: 0.5, nextMs: 0, spanMs: 0, trend: 0, mask: 0 };
     }
 
     const isRaster = domain === "raster";
@@ -3461,20 +3530,60 @@ const Taxonomy = Object.freeze({
     const sentinel = (raw & 0x40) !== 0;
     const candidate = (raw & 0x80) !== 0;
 
+    // Parabolic backward history (1st & 2nd discrete energy derivatives)
+    const e1 = ring[(slot + 15) & 15] & 0x07;
+    const e2 = ring[(slot + 14) & 15] & 0x07;
+    const slope = e - e1;
+    const accel = slope - (e1 - e2);
+    const trend = slope > 0 && accel > 0 ? 1 : slope < 0 && accel <= 0 ? -1 : 0;
+
     let sentinels = 0;
     let nextMs = 0;
+    let trail = 0;
+    let trailOpen = true;
+    const horizon = opts.horizon ?? Math.max(4, Math.min(12, 512 >> shift));
     const slotMs = 1 << shift;
     for (let off = 0; off < 16; off++) {
       const fwd = ring[(slot + off) & 15];
+      if (off < horizon) {
+        if (trailOpen && (fwd & 0x07) > 0) trail++;
+        else trailOpen = false;
+      }
       if (fwd & 0x40) {
         sentinels++;
-        if (!nextMs && off > 0 && e <= 2 && (fwd & 0x07) >= 4) nextMs = off * slotMs;
+        if (!nextMs && off > 0 && off < horizon && e <= 2 && (fwd & 0x07) >= 4) nextMs = off * slotMs;
       }
     }
 
+    // Dyadic equalizer look-ahead (+1, +2, +4, +8) for sparse high-shift sentinels
+    if (!nextMs && e <= 2) {
+      for (let d = 1; d <= 8; d <<= 1) {
+        const fwd = ring[(slot + d) & 15];
+        if (fwd & 0x40 && (fwd & 0x07) >= 4) {
+          nextMs = d * slotMs;
+          break;
+        }
+      }
+    }
+
+    // 4th-order cohort pooling: borrow consensus nextMs when warming up (<2 sentinels) and similarity >= 0.5
+    if (!nextMs && sentinels < 2 && Props.grade?.pool) {
+      const mask = Taxonomy.quantize(ring);
+      const entry = Mod.set.css.scratch?.cache.get(rect);
+      const pKey = entry?.parentEl?.dataset?.idx || "root";
+      const area = (rect.bound?.box?.width || 0) * (rect.bound?.box?.height || 0);
+      const poolKey = `${domain}:${pKey}:${Math.clz32(Math.max(1, area | 0))}`;
+      const cohort = Props.grade.pool.get(poolKey);
+      if (cohort && cohort.count >= 2 && cohort.nextMs > 0 && Taxonomy.similarity(mask, cohort.mask) >= 0.5) {
+        nextMs = cohort.nextMs;
+        Props.grade.poolHits = (Props.grade.poolHits || 0) + 1;
+      }
+    }
+
+    const spanMs = trail > 0 && trail < horizon ? trail * slotMs : 0;
     const w = e * 18 + (sentinel ? 1 : 0);
     const grad = opts === Taxonomy.PURE || opts.pure === Taxonomy.PURE ? raw / 255 : +(e / 7).toFixed(3);
-    return { raw, w, e, lr, dense, sentinel, candidate, sentinels, grad, nextMs };
+    return { raw, w, e, lr, dense, sentinel, candidate, sentinels, grad, nextMs, spanMs, trend };
   },
 
   /**
@@ -3493,15 +3602,14 @@ const Taxonomy = Object.freeze({
         const remainMs = tailMs - TTime.delay * 0.5;
         if (remainMs > 0) {
           rect.phase = 4;
+
           TTime.due(rect.idx, remainMs, {
             flush: true,
             fn: ({ key }) => {
               const r = Props.grade?.rects.get(key);
               if (r && r.phase === 4) {
                 r.phase = 3;
-                r.state |= Rect.ST_REQUEUE;
                 r.ux.o++;
-                Props.grade.major.queue.add(key);
               }
             },
           });
@@ -3581,6 +3689,8 @@ const Taxonomy = Object.freeze({
           now,
           fn: () => {
             if (rect.state & Rect.ST_REVOKED) return;
+            // Preserve learned sentinels & elastic shift while rect is outside fovea
+            if (!(rect.state & Rect.ST_FOVEA)) return;
             const sweep = (ring, shift) => {
               let bestIdx = -1,
                 bestScore = 0,
@@ -3628,8 +3738,8 @@ const Taxonomy = Object.freeze({
               }
 
               // Sliding-window elastic adjustment driven by Sentinel vs Active ratio
-              if (active >= 13 && sentinels < 6 && shift > 5) shift--;
-              else if (active > 0 && active <= 2 && shift < 10) shift++;
+              if (active >= 11 && sentinels < 5 && shift > 5) shift--;
+              else if (active > 0 && active <= 4 && shift < 10) shift++;
               return [shift, active];
             };
 
@@ -3637,7 +3747,33 @@ const Taxonomy = Object.freeze({
             const [sr, ar] = sweep(hist.atlas, hist.shiftR);
             hist.shiftX = sx;
             hist.shiftR = sr;
-            if (ax > 0 || ar > 0) {
+
+            // Publish quantized 32-bit equalizer signature into 4th-order cohort pool
+            const grade = Props.grade;
+            if (grade && (ax > 0 || ar > 0)) {
+              const pool = (grade.pool ||= new Map());
+              const entry = Mod.set.css.scratch?.cache.get(rect);
+              const pKey = entry?.parentEl?.dataset?.idx || "root";
+              const areaBand = Math.clz32(Math.max(1, area | 0));
+              for (const [dom, ring, sh, act] of [
+                ["xform", hist.xform, sx, ax],
+                ["raster", hist.atlas, sr, ar],
+              ]) {
+                if (!act) continue;
+                const mask = Taxonomy.quantize(ring);
+                const k = `${dom}:${pKey}:${areaBand}`;
+                const cur = pool.get(k);
+                const sMs = 1 << sh;
+                if (!cur) pool.set(k, { mask, nextMs: sMs, count: 1 });
+                else if (Taxonomy.similarity(cur.mask, mask) >= 0.5) {
+                  cur.mask = (cur.mask | mask) >>> 0;
+                  cur.nextMs = Math.min(cur.nextMs, sMs);
+                  cur.count = Math.min(200, cur.count + 1);
+                } else if (--cur.count <= 0) pool.set(k, { mask, nextMs: sMs, count: 1 });
+              }
+            }
+
+            if ((ax > 0 || ar > 0) && (rect.state & Rect.ST_FOVEA) !== 0 && !Taxonomy.is(rect, "idle")) {
               Taxonomy.role(rect, "css");
             }
           },
@@ -3665,6 +3801,31 @@ const Taxonomy = Object.freeze({
     }
 
     return 0;
+  },
+
+  /**
+   * 32-bit GrabCut-style 4-state quantization of a 16-slot ring (2 bits/slot: 0=cold, 1=active, 2=dense/cand, 3=sentinel)
+   */
+  quantize(ring) {
+    if (!ring) return 0;
+    let mask = 0;
+    for (let i = 0; i < 16; i++) {
+      const raw = ring[i];
+      const code = raw & 0x40 ? 3 : raw & 0xa0 ? 2 : (raw & 0x07) >= 2 ? 1 : 0;
+      mask |= code << (i * 2);
+    }
+    return mask >>> 0;
+  },
+
+  /**
+   * Bitwise Hamming similarity between two 32-bit quantized ring masks (0..1)
+   */
+  similarity(maskA, maskB) {
+    let x = (maskA ^ maskB) >>> 0;
+    x -= (x >>> 1) & 0x55555555;
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    const diffBits = (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+    return 1 - diffBits / 32;
   },
 });
 
@@ -3757,12 +3918,28 @@ const Bloom = Object.freeze({
     nodeBloom.value = enabled ? 1 : 0;
   },
 
-  shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry }) {
+  shouldWake(rect, grade, { fuseOpen, boundaryCrossed, phase, entry, isScroll = false }) {
     const st = rect.state;
     if (fuseOpen || boundaryCrossed || phase || rect.frame < 0 || Taxonomy.is(rect, "phase")) return true;
     if (st & Rect.ST_FOVEA && rect.major === "atlas" && !(st & (Rect.ST_PAINTED | Rect.ST_DIRTY))) return true;
-    if (st & Rect.ST_REQUEUE || rect.css.simhash || rect.ux.o > 0 || (rect.css.diff & (Rect.DF_RASTER | Rect.DF_XFORM)) !== 0) return true;
-    if (entry?.hasTween) return true;
+    if (st & Rect.ST_REQUEUE || rect.css.simhash) return true;
+
+    // Prune pure-translation scroll rects when box dimensions are unchanged and raster band is quiet
+    if (isScroll && !entry?.hasTween && Utils.eq(rect.prevBound?.box, { diff: rect.bound?.box })) {
+      const rBand = Taxonomy.band(rect, "raster");
+      if (!rBand.dense && rBand.e <= 1) return false;
+    }
+
+    const prevDiff = rect.css.diff & (Rect.DF_RASTER | (Rect.DF_XFORM & ~Rect.DF_SCROLL));
+    if (prevDiff !== 0) return true;
+    if (entry?.hasTween) {
+      if (TTime.st.pingpong) return true;
+      if (rect.major !== "atlas") return false;
+      const rBand = Taxonomy.band(rect, "raster");
+      // Graduate off-measure wake tolerance by sentinel confidence & quality
+      const minSentinels = !TTime.st.gate || TTime.quality < 0.6 ? 2 : 4;
+      return rBand.sentinels < minSentinels || rBand.trend === 1;
+    }
 
     const b = rect.bloom;
     if (b && (b.code !== Bloom.NONE || (b.mask & Bloom.F_PUSH) !== 0)) return true;
@@ -4315,6 +4492,8 @@ const Utils = Object.freeze({
           grade.atlas?.canvas?.remove?.();
           grade.atlas?.drain?.queue.clear();
           grade.atlas?.shared?.clear();
+          grade.pool?.clear();
+          grade.poolHits = 0;
           for (const k of ["atlas", "other", "queue", "revoke"]) grade.major[k].clear();
           grade.major.text = new WeakMap();
           grade.rects.clear();
